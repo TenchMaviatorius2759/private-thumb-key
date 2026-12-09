@@ -41,6 +41,7 @@ import androidx.emoji2.emojipicker.EmojiPickerView
 import com.dessalines.thumbkey.IMEService
 import com.dessalines.thumbkey.R
 import com.dessalines.thumbkey.db.AppSettings
+import com.dessalines.thumbkey.db.ClipboardItem
 import com.dessalines.thumbkey.db.ClipboardRepository
 import com.dessalines.thumbkey.db.DEFAULT_ANIMATION_HELPER_SPEED
 import com.dessalines.thumbkey.db.DEFAULT_ANIMATION_SPEED
@@ -101,6 +102,8 @@ import com.dessalines.thumbkey.utils.KeyboardMode
 import com.dessalines.thumbkey.utils.KeyboardPosition
 import com.dessalines.thumbkey.utils.SlideType
 import com.dessalines.thumbkey.utils.TAG
+import com.dessalines.thumbkey.utils.TextCase
+import com.dessalines.thumbkey.utils.changeSelectedTextCase
 import com.dessalines.thumbkey.utils.getAutoKeyWidth
 import com.dessalines.thumbkey.utils.getCurrentLayoutGridColumns
 import com.dessalines.thumbkey.utils.getKeyboardMode
@@ -222,6 +225,32 @@ fun KeyboardScreen(
     val lastAction = remember { mutableStateOf<Pair<KeyAction, TimeMark>?>(null) }
 
     val clipboardItems by clipboardRepository.allClipboardItems.observeAsState(initial = emptyList())
+
+    // Clips just deleted from the clipboard history, which its undo bar can put back
+    var clipboardUndo by remember { mutableStateOf<ClipboardUndo?>(null) }
+
+    // Leaving the clipboard history and its search makes the deletion final
+    LaunchedEffect(mode, search.target) {
+        if (mode != KeyboardMode.CLIPBOARD && search.target != KeyboardSearchTarget.CLIPBOARD) {
+            clipboardUndo = null
+        }
+    }
+
+    // Deletes clips, and offers to undo it. Deletions made while the bar is still up add to it.
+    val deleteClipsWithUndo: (List<ClipboardItem>, suspend () -> Unit) -> Unit = { items, delete ->
+        if (items.isNotEmpty()) {
+            clipboardUndo = clipboardUndo?.plus(items) ?: ClipboardUndo(items)
+            CoroutineScope(Dispatchers.IO).launch { delete() }
+        }
+    }
+    val undoClipDeletion: (ClipboardUndo) -> Unit = { undo ->
+        clipboardUndo = null
+        CoroutineScope(Dispatchers.IO).launch { clipboardRepository.restoreItems(undo.items) }
+    }
+    // Only the bar's own deletion ends it, not an older one still animating out
+    val endClipUndo: (ClipboardUndo) -> Unit = { undo ->
+        if (clipboardUndo?.token == undo.token) clipboardUndo = null
+    }
 
     val keyboard =
         when (mode) {
@@ -524,6 +553,8 @@ fun KeyboardScreen(
                                                     capsLock = false
                                                     KeyboardMode.MAIN
                                                 }
+                                            // Selected text becomes Capitalized with Shift, and lowercase without it
+                                            changeSelectedTextCase(ctx, if (enable) TextCase.CAPITALIZED else TextCase.LOWER)
                                         },
                                         onToggleCtrlMode = { enable ->
                                             mode =
@@ -582,6 +613,8 @@ fun KeyboardScreen(
                                             if (capsLock) {
                                                 mode = KeyboardMode.SHIFTED
                                             }
+                                            // Selected text becomes UPPERCASE with Caps Lock, and lowercase without it
+                                            changeSelectedTextCase(ctx, if (capsLock) TextCase.UPPER else TextCase.LOWER)
                                         },
                                         onToggleHideLetters = onToggleHideLetters,
                                         onAutoCapitalize = { enable ->
@@ -751,6 +784,8 @@ fun KeyboardScreen(
                                                     capsLock = false
                                                     KeyboardMode.MAIN
                                                 }
+                                            // Selected text becomes Capitalized with Shift, and lowercase without it
+                                            changeSelectedTextCase(ctx, if (enable) TextCase.CAPITALIZED else TextCase.LOWER)
                                         },
                                         onToggleCtrlMode = { enable ->
                                             mode =
@@ -811,6 +846,8 @@ fun KeyboardScreen(
                                             if (capsLock) {
                                                 mode = KeyboardMode.SHIFTED
                                             }
+                                            // Selected text becomes UPPERCASE with Caps Lock, and lowercase without it
+                                            changeSelectedTextCase(ctx, if (capsLock) TextCase.UPPER else TextCase.LOWER)
                                         },
                                         onToggleHideLetters = onToggleHideLetters,
                                         onAutoCapitalize = { enable ->
@@ -931,9 +968,7 @@ fun KeyboardScreen(
                             scope.launch { clipboardRepository.updateTimestampToNow(item) }
                         },
                         onItemDelete = { item ->
-                            scope.launch {
-                                clipboardRepository.deleteItem(item)
-                            }
+                            deleteClipsWithUndo(listOf(item)) { clipboardRepository.deleteItem(item) }
                         },
                         onItemTogglePin = { item ->
                             scope.launch {
@@ -944,7 +979,8 @@ fun KeyboardScreen(
                             mode = KeyboardMode.MAIN
                         },
                         onClearAll = {
-                            scope.launch {
+                            // Clear all keeps the pinned clips
+                            deleteClipsWithUndo(clipboardItems.filter { !it.isPinned }) {
                                 clipboardRepository.clearUnpinned()
                             }
                         },
@@ -959,6 +995,14 @@ fun KeyboardScreen(
                         keyPadding = keyPadding,
                         cornerRadius = cornerRadius,
                         vibrateOnTap = vibrateOnTap,
+                    )
+                    ClipboardUndoBar(
+                        undo = clipboardUndo,
+                        onUndo = undoClipDeletion,
+                        onTimeout = endClipUndo,
+                        keyPadding = keyPadding,
+                        cornerRadius = cornerRadius,
+                        modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
             }
@@ -1191,6 +1235,8 @@ fun KeyboardScreen(
                                                         capsLock = false
                                                         KeyboardMode.MAIN
                                                     }
+                                                // Selected text becomes Capitalized with Shift, and lowercase without it
+                                                changeSelectedTextCase(ctx, if (enable) TextCase.CAPITALIZED else TextCase.LOWER)
                                             },
                                             onToggleCtrlMode = { enable ->
                                                 mode =
@@ -1251,6 +1297,8 @@ fun KeyboardScreen(
                                                 if (capsLock) {
                                                     mode = KeyboardMode.SHIFTED
                                                 }
+                                                // Selected text becomes UPPERCASE with Caps Lock, and lowercase without it
+                                                changeSelectedTextCase(ctx, if (capsLock) TextCase.UPPER else TextCase.LOWER)
                                             },
                                             onToggleHideLetters = onToggleHideLetters,
                                             onKeyEvent = { action ->
@@ -1381,37 +1429,47 @@ fun KeyboardScreen(
                 // The clipboard history's search, typed with the layout's keys below it
                 val scope = CoroutineScope(Dispatchers.IO)
                 Column {
-                    ClipboardSearch(
-                        state = search,
-                        clipboardItems = clipboardItems,
-                        height = searchResultsHeight,
-                        keyPadding = keyPadding,
-                        cornerRadius = cornerRadius,
-                        vibrateOnTap = vibrateOnTap,
-                        onItemClick = { item ->
-                            // Paste and return to the keyboard, like the clipboard history. Stop
-                            // typing into the search first, so the text goes to the app.
-                            search.target = null
-                            ctx.setInputRedirect(null)
-                            ctx.ignoreNextCursorMove()
-                            ctx.appInputConnection.commitText(item.text, 1)
-                            scope.launch { clipboardRepository.updateTimestampToNow(item) }
-                        },
-                        onItemPaste = { item ->
-                            // Paste without closing the search
-                            ctx.ignoreNextCursorMove()
-                            ctx.appInputConnection.commitText(item.text, 1)
-                            scope.launch { clipboardRepository.updateTimestampToNow(item) }
-                        },
-                        onItemDelete = { item ->
-                            scope.launch { clipboardRepository.deleteItem(item) }
-                        },
-                        onItemTogglePin = { item ->
-                            scope.launch { clipboardRepository.togglePin(item) }
-                        },
-                        onEnter = returnFromSearch,
-                        onClose = closeSearch,
-                    )
+                    Box {
+                        ClipboardSearch(
+                            state = search,
+                            clipboardItems = clipboardItems,
+                            height = searchResultsHeight,
+                            keyPadding = keyPadding,
+                            cornerRadius = cornerRadius,
+                            vibrateOnTap = vibrateOnTap,
+                            onItemClick = { item ->
+                                // Paste and return to the keyboard, like the clipboard history. Stop
+                                // typing into the search first, so the text goes to the app.
+                                search.target = null
+                                ctx.setInputRedirect(null)
+                                ctx.ignoreNextCursorMove()
+                                ctx.appInputConnection.commitText(item.text, 1)
+                                scope.launch { clipboardRepository.updateTimestampToNow(item) }
+                            },
+                            onItemPaste = { item ->
+                                // Paste without closing the search
+                                ctx.ignoreNextCursorMove()
+                                ctx.appInputConnection.commitText(item.text, 1)
+                                scope.launch { clipboardRepository.updateTimestampToNow(item) }
+                            },
+                            onItemDelete = { item ->
+                                deleteClipsWithUndo(listOf(item)) { clipboardRepository.deleteItem(item) }
+                            },
+                            onItemTogglePin = { item ->
+                                scope.launch { clipboardRepository.togglePin(item) }
+                            },
+                            onEnter = returnFromSearch,
+                            onClose = closeSearch,
+                        )
+                        ClipboardUndoBar(
+                            undo = clipboardUndo,
+                            onUndo = undoClipDeletion,
+                            onTimeout = endClipUndo,
+                            keyPadding = keyPadding,
+                            cornerRadius = cornerRadius,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
                     Box { drawKeyboards() }
                 }
             } else {

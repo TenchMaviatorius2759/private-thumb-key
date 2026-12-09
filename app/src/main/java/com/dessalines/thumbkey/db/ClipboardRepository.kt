@@ -50,6 +50,19 @@ class ClipboardRepository(
         clipboardItemDao.delete(item)
     }
 
+    /**
+     * Puts back clips that were deleted, as when a deletion is undone. They keep their id,
+     * timestamp and pin. A clip whose text was copied again since is skipped, so the history
+     * doesn't hold the same text twice.
+     */
+    @WorkerThread
+    suspend fun restoreItems(items: List<ClipboardItem>) {
+        val toRestore = items.filter { clipboardItemDao.findByText(it.text) == null }
+        if (toRestore.isNotEmpty()) {
+            clipboardItemDao.insertAll(toRestore)
+        }
+    }
+
     @WorkerThread
     suspend fun clearAll() {
         clipboardItemDao.clearAll()

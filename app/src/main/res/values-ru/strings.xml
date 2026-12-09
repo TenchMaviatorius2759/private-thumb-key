@@ -128,6 +128,14 @@
     <string name="clipboard_pin">Закрепить</string>
     <string name="clipboard_unpin">Открепить</string>
     <string name="clipboard_delete">Удалить</string>
+    <string name="clipboard_item_deleted">Запись удалена</string>
+    <plurals name="clipboard_items_deleted">
+        <item quantity="one">Удалена %d запись</item>
+        <item quantity="few">Удалены %d записи</item>
+        <item quantity="many">Удалено %d записей</item>
+        <item quantity="other">Удалено %d записи</item>
+    </plurals>
+    <string name="clipboard_undo">Отменить</string>
     <string name="clipboard_paste">Вставить</string>
     <string name="clipboard_empty">Буфер обмена пуст</string>
     <string name="clipboard_disabled">История буфера обмена отключена</string>

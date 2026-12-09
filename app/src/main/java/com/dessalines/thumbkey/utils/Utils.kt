@@ -14,6 +14,7 @@ import android.util.Log
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.InputMethodSubtype
@@ -2025,6 +2026,83 @@ fun Context.getImeNames(): List<String> =
         "$packageName/com.dessalines.thumbkey.IMEService",
         "$packageName/.IMEService",
     )
+
+/** The cases [changeSelectedTextCase] can put text in. */
+enum class TextCase {
+    /** ALL LETTERS UPPERCASE, as with Caps Lock */
+    UPPER,
+
+    /** all letters lowercase */
+    LOWER,
+
+    /** The First Letter Of Each Word Uppercase, as with Shift */
+    CAPITALIZED,
+}
+
+/** Characters inside a word, that don't start a new one: "don't" is one word. */
+private const val IN_WORD_CHARACTERS = "'’"
+
+/** `text` with the first letter of each word uppercase and every other letter lowercase. */
+fun capitalizeWords(
+    text: String,
+    locale: Locale = Locale.getDefault(),
+): String {
+    val lower = text.lowercase(locale)
+    val result = StringBuilder(lower.length)
+    var inWord = false
+    for (c in lower) {
+        if (c.isLetter() && !inWord) {
+            result.append(c.titlecase(locale))
+        } else {
+            result.append(c)
+        }
+        inWord = c.isLetterOrDigit() || (inWord && c in IN_WORD_CHARACTERS)
+    }
+    return result.toString()
+}
+
+/**
+ * Puts the selected text in `case`, and keeps it selected, so pressing Shift or Caps Lock
+ * again changes it again. Does nothing when no text is selected.
+ *
+ * Returns whether text was selected.
+ */
+fun changeSelectedTextCase(
+    ime: IMEService,
+    case: TextCase,
+): Boolean {
+    val ic: InputConnection = ime.currentInputConnection
+    val selected = ic.getSelectedText(0)?.toString()
+    if (selected.isNullOrEmpty()) return false
+
+    val locale = Locale.getDefault()
+    val changed =
+        when (case) {
+            TextCase.UPPER -> selected.uppercase(locale)
+            TextCase.LOWER -> selected.lowercase(locale)
+            TextCase.CAPITALIZED -> capitalizeWords(selected, locale)
+        }
+    if (changed == selected) return true
+
+    // Where the selection starts, to select the changed text again. The extracted text knows
+    // it in most apps. Otherwise it's the length of the text before the selection.
+    val extracted = ic.getExtractedText(ExtractedTextRequest(), 0)
+    val start =
+        if (extracted != null && extracted.selectionStart >= 0 && extracted.selectionEnd >= 0) {
+            extracted.startOffset + min(extracted.selectionStart, extracted.selectionEnd)
+        } else {
+            ic.getTextBeforeCursor(MAX_SELECTION_TEXT_LOOKUP, 0)?.length
+        }
+
+    // The cursor moving here isn't the user's, so it mustn't shift the keyboard
+    ime.ignoreNextCursorMove()
+    ic.beginBatchEdit()
+    ic.commitText(changed, 1)
+    // An uppercase letter can be longer than its lowercase one, as ß is SS
+    if (start != null) ic.setSelection(start, start + changed.length)
+    ic.endBatchEdit()
+    return true
+}
 
 fun startSelection(ime: IMEService): Selection {
     val ic: InputConnection? = ime.currentInputConnection
