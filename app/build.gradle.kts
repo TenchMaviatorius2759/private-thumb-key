@@ -59,6 +59,9 @@ android {
     }
     buildTypes {
         release {
+            // Its own app id, so it installs next to the original Thumb Key
+            applicationIdSuffix = ".plus"
+            versionNameSuffix = "-plus"
             if (project.hasProperty("RELEASE_STORE_FILE")) {
                 signingConfig = signingConfigs.getByName("release")
             }

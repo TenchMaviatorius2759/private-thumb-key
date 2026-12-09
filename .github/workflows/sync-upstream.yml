@@ -1,0 +1,31 @@
+name: Sync with upstream
+
+# Merges new commits of the original dessalines/thumb-key into main, every night
+# and on demand (Actions → Sync with upstream → Run workflow).
+# If a merge conflicts with the changes made here, the run fails and nothing is pushed.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge upstream main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/dessalines/thumb-key.git
+          git fetch upstream main
+          git merge --no-edit upstream/main
+          git push origin main
