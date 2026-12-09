@@ -35,4 +35,17 @@ jobs:
             git commit -am "Drop translations the original Thumb Key now has"
           fi
 
+          # A JitPack library the original updated must be reviewed, and its hashes added to
+          # gradle/verification-metadata.xml, or the build fails. Main isn't touched until then.
+          missing=""
+          for dep in $(grep -oE 'com\.github\.(dessalines|jeziellago):[^:"]+:[^"]+' app/build.gradle.kts); do
+            group=${dep%%:*}; rest=${dep#*:}; name=${rest%%:*}; version=${rest#*:}
+            grep -q "group=\"$group\" name=\"$name\" version=\"$version\"" gradle/verification-metadata.xml \
+              || missing="$missing $dep"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Not synced: the original updated JitPack libraries that aren't reviewed yet:$missing"
+            exit 1
+          fi
+
           git push origin main

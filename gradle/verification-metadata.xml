@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Checks the libraries that come from JitPack against the SHA-256 of the files that were
+  reviewed: JitPack builds them itself from their authors' GitHub repositories, unlike Google
+  Maven and Maven Central. The build fails if JitPack ever serves different files.
+
+  Every other library is trusted as is, so updates of the original Thumb Key don't break it.
+
+  When the original updates one of these libraries, the build fails here until the new version
+  is reviewed and its hashes are added below.
+-->
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification"
+                       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                       xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
+   <configuration>
+      <verify-metadata>true</verify-metadata>
+      <verify-signatures>false</verify-signatures>
+      <trusted-artifacts>
+         <!-- Everything but the JitPack groups below -->
+         <trust group="^(?!com[.]github[.](dessalines|jeziellago)$).*$" regex="true"/>
+      </trusted-artifacts>
+   </configuration>
+   <components>
+      <component group="com.github.dessalines" name="room-db-export-import" version="0.1.1">
+         <artifact name="room-db-export-import-0.1.1.aar">
+            <sha256 value="00aa36eb13a5db4b46e4395e045c38e352c1c6435f90e9d7f848dff7e3c4ad09" origin="Reviewed 2026-12-09"/>
+         </artifact>
+         <artifact name="room-db-export-import-0.1.1.module">
+            <sha256 value="3a8e3f63d77325e17934f70bcf5789e380ee8fe603c9d181038888de5764bca3" origin="Reviewed 2026-12-09"/>
+         </artifact>
+         <artifact name="room-db-export-import-0.1.1.pom">
+            <sha256 value="5a4048e35357f4034711723a0e2bdf5f6580f56415bfe51d27350058bd77d6ee" origin="Reviewed 2026-12-09"/>
+         </artifact>
+      </component>
+      <component group="com.github.jeziellago" name="Markwon" version="58aa5aba6a">
+         <artifact name="Markwon-58aa5aba6a.aar">
+            <sha256 value="765985e2e159bcf9676c98b4d442924f6a94f3e333090f1e2d616aaff5e62072" origin="Reviewed 2026-12-09"/>
+         </artifact>
+         <artifact name="Markwon-58aa5aba6a.module">
+            <sha256 value="99f205e966a6fcd097ad4211780e52c296c9466d1d7cde78c98b759b1b196211" origin="Reviewed 2026-12-09"/>
+         </artifact>
+         <artifact name="Markwon-58aa5aba6a.pom">
+            <sha256 value="90cf3b3bd1ee9f6e25cd638d532927e251e72b7219c2cdb56d3c412956707744" origin="Reviewed 2026-12-09"/>
+         </artifact>
+      </component>
+      <component group="com.github.jeziellago" name="compose-markdown" version="0.7.3">
+         <artifact name="compose-markdown-0.7.3.aar">
+            <sha256 value="d66230ac56db8117484e0f83c828f4fc3449ee08010bc2b7fd63944a17d63242" origin="Reviewed 2026-12-09"/>
+         </artifact>
+         <artifact name="compose-markdown-0.7.3.module">
+            <sha256 value="ce3c19d8d35a8809fcf3444f0c4b25992371c13600410e881098e668283ff658" origin="Reviewed 2026-12-09"/>
+         </artifact>
+         <artifact name="compose-markdown-0.7.3.pom">
+            <sha256 value="1f2698b11e9432af879ffbad0f6d8729e1298b29fbfd0d8b4839888cd6f47ba5" origin="Reviewed 2026-12-09"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>
