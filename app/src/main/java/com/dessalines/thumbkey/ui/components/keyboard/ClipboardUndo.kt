@@ -8,13 +8,19 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,13 +31,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.dessalines.thumbkey.R
 import com.dessalines.thumbkey.db.ClipboardItem
+import kotlin.math.ceil
 
 /** How long the undo bar stays up after clips are deleted. */
 const val CLIPBOARD_UNDO_TIMEOUT_MILLIS = 5_000
@@ -55,7 +69,8 @@ data class ClipboardUndo(
 }
 
 /**
- * The bar that offers to undo the deletion of one clip, or of all of them by Clear all.
+ * The bar that offers to undo the deletion of one clip, or of all of them by Clear all, in the
+ * style of Telegram's: a countdown ring with the seconds left, the message, and Undo.
  * It hides itself after [CLIPBOARD_UNDO_TIMEOUT_MILLIS], when the deletion stays.
  */
 @Composable
@@ -64,7 +79,6 @@ fun ClipboardUndoBar(
     onUndo: (ClipboardUndo) -> Unit,
     onTimeout: (ClipboardUndo) -> Unit,
     keyPadding: Int,
-    cornerRadius: Float,
     modifier: Modifier = Modifier,
 ) {
     // Keeps the last deletion to show while the bar animates out. Not state: it only
@@ -98,51 +112,93 @@ fun ClipboardUndoBar(
                 pluralStringResource(R.plurals.clipboard_items_deleted, count, count)
             }
 
+        // A bar a bit lighter than the keyboard in a dark theme, as in Telegram, and a dark
+        // one in a light theme, so it stands out either way
+        val colors = MaterialTheme.colorScheme
+        val dark = colors.surface.luminance() < 0.5f
+        val background = if (dark) colors.surfaceContainerHighest else colors.inverseSurface
+        val content = if (dark) colors.onSurface else colors.inverseOnSurface
+        val accent = if (dark) colors.primary else colors.inversePrimary
+
         Surface(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(keyPadding.dp)
-                    .clip(RoundedCornerShape(cornerRadius.dp)),
-            color = MaterialTheme.colorScheme.inverseSurface,
-            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    .padding(keyPadding.dp + 4.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+            color = background,
+            contentColor = content,
             shadowElevation = 6.dp,
         ) {
-            Column {
-                Row(
-                    modifier = Modifier.padding(start = 16.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = { onUndo(current) }) {
-                        Text(
-                            text = stringResource(R.string.clipboard_undo),
-                            color = MaterialTheme.colorScheme.inversePrimary,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
-                }
-                // Time left to undo
-                LinearProgressIndicator(
-                    progress = { remaining.value },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(2.dp),
-                    color = MaterialTheme.colorScheme.inversePrimary,
-                    trackColor = MaterialTheme.colorScheme.inverseSurface,
-                    strokeCap = StrokeCap.Butt,
-                    gapSize = 0.dp,
-                    drawStopIndicator = {},
+            Row(
+                modifier =
+                    Modifier
+                        .heightIn(min = 48.dp)
+                        .padding(start = 14.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                UndoCountdown(
+                    remaining = { remaining.value },
+                    color = content,
                 )
+                Spacer(Modifier.width(14.dp))
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { onUndo(current) }) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.Undo,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.clipboard_undo),
+                        color = accent,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
             }
         }
+    }
+}
+
+/** A ring that empties as the time to undo runs out, with the seconds left in it. */
+@Composable
+private fun UndoCountdown(
+    remaining: () -> Float,
+    color: Color,
+) {
+    val fraction = remaining()
+    val seconds = ceil(fraction * CLIPBOARD_UNDO_TIMEOUT_MILLIS / 1000f).toInt().coerceAtLeast(1)
+    Box(
+        modifier = Modifier.size(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(24.dp)) {
+            val stroke = 2.dp.toPx()
+            // Empties counterclockwise from the top, as in Telegram
+            drawArc(
+                color = color,
+                startAngle = -90f,
+                sweepAngle = -360f * fraction,
+                useCenter = false,
+                topLeft = Offset(stroke / 2, stroke / 2),
+                size = Size(size.width - stroke, size.height - stroke),
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+        }
+        Text(
+            text = seconds.toString(),
+            color = color,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 

@@ -135,7 +135,7 @@
         <item quantity="many">Удалено %d записей</item>
         <item quantity="other">Удалено %d записи</item>
     </plurals>
-    <string name="clipboard_undo">Отменить</string>
+    <string name="clipboard_undo">Отмена</string>
     <string name="clipboard_paste">Вставить</string>
     <string name="clipboard_empty">Буфер обмена пуст</string>
     <string name="clipboard_disabled">История буфера обмена отключена</string>

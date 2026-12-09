@@ -1001,7 +1001,6 @@ fun KeyboardScreen(
                         onUndo = undoClipDeletion,
                         onTimeout = endClipUndo,
                         keyPadding = keyPadding,
-                        cornerRadius = cornerRadius,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
@@ -1466,7 +1465,6 @@ fun KeyboardScreen(
                             onUndo = undoClipDeletion,
                             onTimeout = endClipUndo,
                             keyPadding = keyPadding,
-                            cornerRadius = cornerRadius,
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }
