@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.lerp
 import com.dessalines.thumbkey.IMEService
 import com.dessalines.thumbkey.utils.CircularDirection
 import com.dessalines.thumbkey.utils.CircularDragAction
+import com.dessalines.thumbkey.utils.CursorAccelerationMode
 import com.dessalines.thumbkey.utils.FontSizeVariant
 import com.dessalines.thumbkey.utils.KeyAction
 import com.dessalines.thumbkey.utils.KeyAnimationType
@@ -61,6 +62,7 @@ import com.dessalines.thumbkey.utils.KeyDisplay
 import com.dessalines.thumbkey.utils.KeyItemC
 import com.dessalines.thumbkey.utils.KeyboardDefinitionSettings
 import com.dessalines.thumbkey.utils.KeyboardPosition
+import com.dessalines.thumbkey.utils.PRECISE_SLIDE_HAPTIC
 import com.dessalines.thumbkey.utils.ReleasedKeyFeedback
 import com.dessalines.thumbkey.utils.Selection
 import com.dessalines.thumbkey.utils.SlideType
@@ -76,6 +78,8 @@ import com.dessalines.thumbkey.utils.fontSizeVariantToFontSize
 import com.dessalines.thumbkey.utils.isPasswordField
 import com.dessalines.thumbkey.utils.nextWordAfterCursor
 import com.dessalines.thumbkey.utils.performKeyAction
+import com.dessalines.thumbkey.utils.preciseSlideStep
+import com.dessalines.thumbkey.utils.preciseSlideSteps
 import com.dessalines.thumbkey.utils.previousWordBeforeCursor
 import com.dessalines.thumbkey.utils.pxToSp
 import com.dessalines.thumbkey.utils.sendDownUpKeyEvent
@@ -484,6 +488,35 @@ fun KeyboardKey(
                             // First detection is large enough to preserve swipe actions.
                             val slideOffsetTrigger = (keySize.dp.toPx() * 0.75) + minSwipeLength
 
+                            // The precise mode moves one character per fixed finger step, and keeps
+                            // the rest of the step, so no movement is lost. The others accelerate.
+                            val precise = slideCursorMovementMode == CursorAccelerationMode.PRECISE.ordinal
+                            val preciseStepPx = preciseSlideStep(slideSensitivity).toPx()
+
+                            fun slideSteps(): Int =
+                                if (precise) {
+                                    preciseSlideSteps(offsetX, preciseStepPx)
+                                } else {
+                                    slideCursorDistance(
+                                        offsetX,
+                                        timeOfLastAccelerationInput,
+                                        slideCursorMovementMode,
+                                        slideSensitivity,
+                                    )
+                                }
+
+                            // After a move: do not reset offsetY when sliding, it will break selecting
+                            fun consumeSlide(steps: Int) {
+                                offsetX = if (precise) offsetX - steps * preciseStepPx else 0f
+                            }
+
+                            // The selection or the cursor has moved; give feedback
+                            fun slideFeedback() {
+                                if (vibrateOnSlide) {
+                                    view.performHapticFeedback(if (precise) PRECISE_SLIDE_HAPTIC else slideHapticConstant)
+                                }
+                            }
+
                             // These keys have a lot of functionality.
                             // We can tap; swipe; slide the cursor left/right; select and delete text
                             // Spacebar:
@@ -511,13 +544,7 @@ fun KeyboardKey(
                                     }
 
                                     if (selection.active) {
-                                        val cursorMovement =
-                                            slideCursorDistance(
-                                                offsetX,
-                                                timeOfLastAccelerationInput,
-                                                slideCursorMovementMode,
-                                                slideSensitivity,
-                                            )
+                                        val cursorMovement = slideSteps()
                                         timeOfLastAccelerationInput = System.currentTimeMillis()
                                         if (cursorMovement >= 1 || cursorMovement <= -1) {
                                             if (cursorMovement < 0.00) {
@@ -529,14 +556,8 @@ fun KeyboardKey(
                                                 selection.selectionStart,
                                                 selection.selectionEnd,
                                             )
-                                            // reset offsetX, do not reset offsetY when sliding, it will break selecting
-                                            offsetX = 0f
-                                            // selection has changed; give feedback
-                                            if (vibrateOnSlide) {
-                                                view.performHapticFeedback(
-                                                    slideHapticConstant,
-                                                )
-                                            }
+                                            consumeSlide(cursorMovement)
+                                            slideFeedback()
                                         }
                                     }
                                 } else if ((
@@ -583,13 +604,8 @@ fun KeyboardKey(
                                         }
                                     }
 
-                                    var cursorMovement =
-                                        slideCursorDistance(
-                                            offsetX,
-                                            timeOfLastAccelerationInput,
-                                            slideCursorMovementMode,
-                                            slideSensitivity,
-                                        )
+                                    val steps = slideSteps()
+                                    var cursorMovement = steps
                                     timeOfLastAccelerationInput = System.currentTimeMillis()
                                     if (cursorMovement > 0) {
                                         // Increment distance by one, because a value of 2 moves the cursor by 1 character.
@@ -618,14 +634,8 @@ fun KeyboardKey(
                                             }
                                         }
                                         ime.currentInputConnection.commitText("", cursorMovement)
-                                        // reset offsetX, do not reset offsetY when sliding, it will break selecting
-                                        offsetX = 0f
-                                        // selection has changed; give feedback
-                                        if (vibrateOnSlide) {
-                                            view.performHapticFeedback(
-                                                slideHapticConstant,
-                                            )
-                                        }
+                                        consumeSlide(steps)
+                                        slideFeedback()
                                     }
                                 }
                             } else if (key.slideType == SlideType.DELETE && slideEnabled) {
@@ -643,13 +653,7 @@ fun KeyboardKey(
                                         selection = startSelection(ime)
                                     }
                                 } else {
-                                    val cursorMovement =
-                                        slideCursorDistance(
-                                            offsetX,
-                                            timeOfLastAccelerationInput,
-                                            slideCursorMovementMode,
-                                            slideSensitivity,
-                                        )
+                                    val cursorMovement = slideSteps()
                                     timeOfLastAccelerationInput = System.currentTimeMillis()
                                     if (cursorMovement >= 1 || cursorMovement <= -1) {
                                         if (cursorMovement < 0.00) {
@@ -661,14 +665,8 @@ fun KeyboardKey(
                                             selection.selectionStart,
                                             selection.selectionEnd,
                                         )
-                                        // reset offsetX, do not reset offsetY when sliding, it will break selecting
-                                        offsetX = 0f
-                                        // selection has changed; give feedback
-                                        if (vibrateOnSlide) {
-                                            view.performHapticFeedback(
-                                                slideHapticConstant,
-                                            )
-                                        }
+                                        consumeSlide(cursorMovement)
+                                        slideFeedback()
                                     }
                                 }
                             }

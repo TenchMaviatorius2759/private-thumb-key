@@ -345,6 +345,9 @@ enum class CursorAccelerationMode(
     QUADRATIC(R.string.slide_cursor_acceleration_quadratic),
     THRESHOLD(R.string.slide_cursor_acceleration_threshold_acceleration),
     CONSTANT(R.string.slide_cursor_acceleration_constant),
+
+    // This fork's: one character per fixed finger step, with a tick on each
+    PRECISE(R.string.slide_cursor_precise),
 }
 
 enum class KeyboardMode {

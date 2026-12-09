@@ -67,7 +67,7 @@
     <string name="enable_thumbkey">Включите Thumb-Key</string>
     <string name="select_thumbkey">Выберите Thumb-Key</string>
     <string name="finish_setup">Завершить настройку</string>
-    <string name="copy">Скопированный текст</string>
+    <string name="copy">Скопировано</string>
     <string name="hide_letters">Скрыть буквы</string>
     <string name="hide_symbols">Скрыть символы</string>
     <string name="spacebar_multitaps">Мультитап пробела</string>

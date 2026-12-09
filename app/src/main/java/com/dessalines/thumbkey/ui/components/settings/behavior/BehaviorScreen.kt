@@ -244,6 +244,9 @@ fun BehaviorScreen(
                         title = {
                             Text(stringResource(R.string.slide_enable))
                         },
+                        summary = {
+                            Text(stringResource(R.string.slide_enable_description))
+                        },
                         icon = {
                             Icon(
                                 imageVector = Icons.Outlined.SpaceBar,
@@ -267,7 +270,18 @@ fun BehaviorScreen(
                             Text(stringResource(R.string.slide_cursor_movement_mode))
                         },
                         summary = {
-                            Text(stringResource(slideCursorMovementModeState.resId))
+                            val description =
+                                when (slideCursorMovementModeState) {
+                                    CursorAccelerationMode.LINEAR -> R.string.slide_mode_linear_description
+                                    CursorAccelerationMode.QUADRATIC -> R.string.slide_mode_quadratic_description
+                                    CursorAccelerationMode.THRESHOLD -> R.string.slide_mode_threshold_description
+                                    CursorAccelerationMode.CONSTANT -> R.string.slide_mode_constant_description
+                                    CursorAccelerationMode.PRECISE -> R.string.slide_mode_precise_description
+                                }
+                            Text(
+                                stringResource(slideCursorMovementModeState.resId) + ". " +
+                                    stringResource(description),
+                            )
                         },
                         icon = {
                             Icon(
@@ -296,6 +310,9 @@ fun BehaviorScreen(
                                 )
                             Text(slideSensitivityStr)
                         },
+                        summary = {
+                            Text(stringResource(R.string.slide_sensitivity_description))
+                        },
                         icon = {
                             Icon(
                                 imageVector = Icons.Outlined.SwapHoriz,
@@ -313,6 +330,9 @@ fun BehaviorScreen(
                         title = {
                             Text(stringResource(R.string.slide_spacebar_deadzone_enable))
                         },
+                        summary = {
+                            Text(stringResource(R.string.slide_spacebar_deadzone_description))
+                        },
                         icon = {
                             Icon(
                                 imageVector = Icons.Outlined.SpaceBar,
@@ -329,6 +349,9 @@ fun BehaviorScreen(
                         enabled = slideEnabledState,
                         title = {
                             Text(stringResource(R.string.slide_backspace_deadzone_enable))
+                        },
+                        summary = {
+                            Text(stringResource(R.string.slide_backspace_deadzone_description))
                         },
                         icon = {
                             Icon(

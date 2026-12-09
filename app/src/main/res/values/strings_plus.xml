@@ -3,4 +3,14 @@
 <resources>
     <string name="save_sensitive_clips">Save protected clips</string>
     <string name="save_sensitive_clips_description">Also keep text that password managers and other apps mark as sensitive, such as passwords. It\'s stored unencrypted in the history.</string>
+    <string name="slide_cursor_precise">Precise: one character per step</string>
+    <string name="slide_enable_description">Slide along the spacebar to move the cursor, up and sideways to select. Slide along backspace to select text, and delete it on release.</string>
+    <string name="slide_mode_linear_description">The faster the finger, the farther the cursor jumps.</string>
+    <string name="slide_mode_quadratic_description">Like linear, but speeds up much more on fast moves.</string>
+    <string name="slide_mode_threshold_description">One character at a time when slow, fast past a speed threshold.</string>
+    <string name="slide_mode_constant_description">One character per small move, without speeding up. The step depends on the screen.</string>
+    <string name="slide_mode_precise_description">One character per finger step of the same length on every screen, with a tick on each. The sensitivity sets the step.</string>
+    <string name="slide_sensitivity_description">Higher moves the cursor faster. In the precise mode, the step gets shorter.</string>
+    <string name="slide_spacebar_deadzone_description">On: a short swipe on the spacebar works as usual, and the cursor moves after a longer slide. Off: the cursor moves at once.</string>
+    <string name="slide_backspace_deadzone_description">On: a short swipe on backspace deletes a word as usual, and selecting starts after a longer slide. Off: selecting starts at once.</string>
 </resources>

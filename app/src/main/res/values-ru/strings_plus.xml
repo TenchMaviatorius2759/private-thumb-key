@@ -27,4 +27,14 @@
     <!-- Strings only this fork has -->
     <string name="save_sensitive_clips">Сохранять защищённые записи</string>
     <string name="save_sensitive_clips_description">Сохранять в историю и текст, который менеджеры паролей и другие приложения помечают как конфиденциальный, например пароли. В истории он хранится незашифрованным.</string>
+    <string name="slide_cursor_precise">Точный: символ за шаг</string>
+    <string name="slide_enable_description">Ведите палец по пробелу, чтобы двигать курсор, вверх и в сторону — чтобы выделять. По клавише удаления — выделяйте текст, он сотрётся, когда отпустите палец.</string>
+    <string name="slide_mode_linear_description">Чем быстрее палец, тем дальше прыгает курсор.</string>
+    <string name="slide_mode_quadratic_description">Как линейное, но на быстрых движениях разгоняется намного сильнее.</string>
+    <string name="slide_mode_threshold_description">Медленно — по символу, после порога скорости — быстро.</string>
+    <string name="slide_mode_constant_description">Символ за каждое маленькое движение, без разгона. Шаг зависит от экрана.</string>
+    <string name="slide_mode_precise_description">Символ за каждый шаг пальца одной длины на любом экране, с тиком вибрации на каждом. Длину шага задаёт чувствительность.</string>
+    <string name="slide_sensitivity_description">Больше — курсор движется быстрее. В точном режиме шаг становится короче.</string>
+    <string name="slide_spacebar_deadzone_description">Включено: короткий свайп по пробелу работает как обычно, а курсор поедет после более длинного движения. Выключено: курсор движется сразу.</string>
+    <string name="slide_backspace_deadzone_description">Включено: короткий свайп по удалению стирает слово как обычно, а выделение начнётся после более длинного движения. Выключено: выделение начинается сразу.</string>
 </resources>
