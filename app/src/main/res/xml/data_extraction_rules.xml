@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer. The clipboard history can hold passwords, so it isn't backed up
+     to the cloud nor moved to a new phone. The settings are. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="clipboard_db" />
+        <exclude domain="database" path="clipboard_db-shm" />
+        <exclude domain="database" path="clipboard_db-wal" />
+        <exclude domain="database" path="clipboard_db-journal" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="clipboard_db" />
+        <exclude domain="database" path="clipboard_db-shm" />
+        <exclude domain="database" path="clipboard_db-wal" />
+        <exclude domain="database" path="clipboard_db-journal" />
+    </device-transfer>
+</data-extraction-rules>
