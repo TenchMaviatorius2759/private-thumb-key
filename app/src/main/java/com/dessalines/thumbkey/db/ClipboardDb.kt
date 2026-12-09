@@ -39,6 +39,9 @@ interface ClipboardItemDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: ClipboardItem): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<ClipboardItem>)
+
     @Update
     suspend fun update(item: ClipboardItem)
 
