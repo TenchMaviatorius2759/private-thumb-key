@@ -28,4 +28,11 @@ jobs:
           git remote add upstream https://github.com/dessalines/thumb-key.git
           git fetch upstream main
           git merge --no-edit upstream/main
+
+          # Strings the original has now translated leave strings_plus.xml, or the build breaks
+          python3 .github/scripts/drop_upstream_translations.py
+          if ! git diff --quiet; then
+            git commit -am "Drop translations the original Thumb Key now has"
+          fi
+
           git push origin main

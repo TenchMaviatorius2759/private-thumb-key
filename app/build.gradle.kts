@@ -111,7 +111,10 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
     implementation("androidx.compose.material3:material3-window-size-class")
-    implementation("androidx.compose.ui:ui-tooling")
+    // The @Preview annotation only. The tooling itself, with its PreviewActivity that other
+    // apps could open, stays out of the release APK.
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.compose.runtime:runtime-livedata:1.13.1")
 
     // Activities

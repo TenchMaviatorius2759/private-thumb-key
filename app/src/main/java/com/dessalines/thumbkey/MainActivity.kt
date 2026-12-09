@@ -81,7 +81,12 @@ class MainActivity : AppCompatActivity() {
                     if (!thumbkeyEnabled) {
                         "setup"
                     } else {
-                        intent.extras?.getString("startRoute") ?: "settings"
+                        // Other apps can open this screen too, so only the routes the keyboard
+                        // itself asks for are taken. An unknown one would crash it.
+                        intent.extras
+                            ?.getString("startRoute")
+                            ?.takeIf { it in setOf("settings", "clipboardSettings") }
+                            ?: "settings"
                     },
                 )
             }
