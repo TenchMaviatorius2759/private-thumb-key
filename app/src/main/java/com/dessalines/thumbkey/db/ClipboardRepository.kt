@@ -57,9 +57,18 @@ class ClipboardRepository(
      */
     @WorkerThread
     suspend fun restoreItems(items: List<ClipboardItem>) {
+        // Nothing comes back once the history is turned off, as it clears it
+        val settings = appSettingsDao.getSettingsSync()
+        if (settings?.clipboardHistoryEnabled?.toBool() != true) return
+
         val toRestore = items.filter { clipboardItemDao.findByText(it.text) == null }
         if (toRestore.isNotEmpty()) {
             clipboardItemDao.insertAll(toRestore)
+        }
+        // The same limits as for new clips: the auto-cleanup age, and the size limit
+        clearExpired()
+        if (settings.clipboardSizeLimitEnabled.toBool()) {
+            enforceSizeLimit(settings.clipboardMaxSize)
         }
     }
 
