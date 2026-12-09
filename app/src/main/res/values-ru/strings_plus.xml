@@ -23,4 +23,8 @@
     <string name="key_animation_from_origin">Из положения клавиши</string>
     <string name="swipe_trail">След свайпа</string>
     <string name="swipe_trail_summary">Показывать след при свайпе по клавишам</string>
+
+    <!-- Strings only this fork has -->
+    <string name="save_sensitive_clips">Сохранять защищённые записи</string>
+    <string name="save_sensitive_clips_description">Сохранять в историю и текст, который менеджеры паролей и другие приложения помечают как конфиденциальный, например пароли. В истории он хранится незашифрованным.</string>
 </resources>

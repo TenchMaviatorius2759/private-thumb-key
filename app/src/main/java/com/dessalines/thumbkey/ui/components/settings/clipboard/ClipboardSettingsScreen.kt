@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.HourglassTop
 import androidx.compose.material.icons.outlined.Numbers
+import androidx.compose.material.icons.outlined.Password
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -29,10 +30,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import com.dessalines.thumbkey.R
@@ -47,6 +50,7 @@ import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_SIZE_LIMIT_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_USE_PRIVATE_CLIPBOARD
 import com.dessalines.thumbkey.db.MAX_CLIPBOARD_MAX_SIZE
 import com.dessalines.thumbkey.db.MIN_CLIPBOARD_MAX_SIZE
+import com.dessalines.thumbkey.utils.PlusSettings
 import com.dessalines.thumbkey.utils.SimpleTopAppBar
 import com.dessalines.thumbkey.utils.TAG
 import com.dessalines.thumbkey.utils.toBool
@@ -109,6 +113,8 @@ fun ClipboardSettingsScreen(
     var clipboardMaxSizeSliderState by remember { mutableFloatStateOf(clipboardMaxSizeState) }
     var usePrivateClipboardState =
         (settings?.usePrivateClipboard ?: DEFAULT_USE_PRIVATE_CLIPBOARD).toBool()
+    val ctx = LocalContext.current
+    var saveSensitiveClipsState by remember { mutableStateOf(PlusSettings.saveSensitiveClips(ctx)) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollState = rememberScrollState()
@@ -276,6 +282,26 @@ fun ClipboardSettingsScreen(
                         icon = {
                             Icon(
                                 imageVector = Icons.Outlined.VisibilityOff,
+                                contentDescription = null,
+                            )
+                        },
+                    )
+                    SwitchPreference(
+                        value = saveSensitiveClipsState,
+                        onValueChange = {
+                            saveSensitiveClipsState = it
+                            PlusSettings.setSaveSensitiveClips(ctx, it)
+                        },
+                        enabled = clipboardHistoryEnabledState,
+                        title = {
+                            Text(stringResource(R.string.save_sensitive_clips))
+                        },
+                        summary = {
+                            Text(stringResource(R.string.save_sensitive_clips_description))
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Password,
                                 contentDescription = null,
                             )
                         },

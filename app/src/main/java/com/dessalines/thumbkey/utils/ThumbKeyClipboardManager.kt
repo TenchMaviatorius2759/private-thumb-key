@@ -50,7 +50,11 @@ class ThumbKeyClipboardManager(
         ClipboardManager.OnPrimaryClipChangedListener {
             val clip = systemClipboardManager.primaryClip
             if (clip == null || clip.itemCount == 0) return@OnPrimaryClipChangedListener
-            if (isSensitiveClip(clip.description)) return@OnPrimaryClipChangedListener
+            if (isSensitiveClip(clip.description) && !PlusSettings.saveSensitiveClips(context)) {
+                // Not kept, but it's still the latest clip: Paste takes it from the system clipboard
+                wasLastCopyOperationDoneViaSystem = true
+                return@OnPrimaryClipChangedListener
+            }
             val text = clip.getItemAt(0).coerceToText(context).toString()
             addToClipboardRepo(text)
             wasLastCopyOperationDoneViaSystem = true
