@@ -140,6 +140,8 @@
     <string name="clipboard_empty">Буфер обмена пуст</string>
     <string name="clipboard_disabled">История буфера обмена отключена</string>
     <string name="clipboard_go_to_settings">Перейти в настройки буфера обмена</string>
+    <string name="clipboard_preview">Запись из буфера</string>
+    <string name="clipboard_preview_close">Закрыть предпросмотр</string>
     <string name="clipboard_characters">Символов: %1$d</string>
     <string name="warning_invalid_mode">Режим \"%s\" не определён для макета \"%s\".</string>
     <string name="position_padding">Смещение позиции: %1$s</string>

@@ -189,7 +189,7 @@ internal fun NoMatches(text: String) {
 }
 
 /**
- * The search field shown at the top of the emoji picker and the clipboard history. It only
+ * The search field shown at the top of the emoji picker. It only
  * looks like a field: tapping it opens the search, which the keyboard's own keys type into.
  */
 @Composable
@@ -435,6 +435,9 @@ fun ClipboardSearch(
     // New results show from the top, as in the emoji search
     val listState = rememberLazyListState()
     LaunchedEffect(state.query) { listState.scrollToItem(0) }
+    var previewId by remember(state.query) { mutableStateOf<Int?>(null) }
+    val preview = results.firstOrNull { it.id == previewId }
+    val dismissPreview = { previewId = null }
 
     Column(
         modifier =
@@ -442,27 +445,34 @@ fun ClipboardSearch(
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        Box(modifier = Modifier.height(height)) {
+        val resultsHeight = if (preview == null) height else height.coerceAtLeast(144.dp)
+        Box(modifier = Modifier.height(resultsHeight)) {
             if (results.isEmpty()) {
                 NoMatches(stringResource(R.string.clipboard_search_no_matches))
             } else {
-                LazyColumn(
-                    state = listState,
+                ClipboardPreviewLayout(
+                    item = preview,
+                    onDismiss = dismissPreview,
+                    onPaste = onItemPaste,
+                    onDelete = onItemDelete,
+                    onTogglePin = onItemTogglePin,
                     modifier = Modifier.padding(horizontal = keyPadding.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    contentPadding =
-                        PaddingValues(vertical = 4.dp),
                 ) {
-                    items(results, key = { it.id }) { item ->
-                        ClipboardItemRow(
-                            item = item,
-                            onClick = { onItemClick(item) },
-                            onPaste = { onItemPaste(item) },
-                            onDelete = { onItemDelete(item) },
-                            onTogglePin = { onItemTogglePin(item) },
-                            cornerRadius = cornerRadius,
-                            vibrateOnTap = vibrateOnTap,
-                        )
+                    LazyColumn(
+                        state = listState,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp),
+                        userScrollEnabled = preview == null,
+                    ) {
+                        items(results, key = { it.id }) { item ->
+                            ClipboardItemRow(
+                                item = item,
+                                onClick = { onItemClick(item) },
+                                onPreview = { previewId = item.id },
+                                cornerRadius = cornerRadius,
+                                vibrateOnTap = vibrateOnTap,
+                            )
+                        }
                     }
                 }
             }
@@ -471,7 +481,7 @@ fun ClipboardSearch(
             field = field,
             query = state.query,
             hint = stringResource(R.string.clipboard_search_hint),
-            onClose = onClose,
+            onClose = if (preview == null) onClose else dismissPreview,
         )
     }
 }

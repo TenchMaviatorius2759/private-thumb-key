@@ -1,32 +1,42 @@
 package com.dessalines.thumbkey.ui.components.keyboard
 
-import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.ContentPaste
-import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
@@ -36,28 +46,25 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.PopupProperties
 import com.dessalines.thumbkey.R
 import com.dessalines.thumbkey.db.ClipboardItem
 
-val spacing = 16.dp
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClipboardHistoryScreen(
     clipboardItems: List<ClipboardItem>,
@@ -70,100 +77,141 @@ fun ClipboardHistoryScreen(
     onClearAll: () -> Unit,
     onGoToClipboardSettings: () -> Unit,
     onSearch: () -> Unit,
-    // The search's query, kept after Enter in the search, which filters the clips
     query: String,
-    keyHeight: Float,
     keyPadding: Int,
     cornerRadius: Float,
     vibrateOnTap: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val headerHeight = (keyHeight * 0.6f).dp
-    val backdropColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val shownItems = remember(clipboardItems, query) { searchClipboardItems(clipboardItems, query) }
+    val (pinnedItems, unpinnedItems) = remember(shownItems) { shownItems.partition { it.isPinned } }
+    var previewId by remember(query, isEnabled) { mutableStateOf<Int?>(null) }
+    val preview = shownItems.firstOrNull { it.id == previewId }
+    val dismissPreview = { previewId = null }
 
     Column(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(backdropColor),
+                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(horizontal = keyPadding.dp),
     ) {
-        // Header row
-        ClipboardHeader(
-            onBack = onBack,
-            onClearAll = onClearAll,
-            showClearAll = isEnabled,
-            height = headerHeight,
-            keyPadding = keyPadding,
-            cornerRadius = cornerRadius,
-        )
-
-        // Show disabled state
-        if (!isEnabled) {
-            ClipboardDisabledView(
-                onGoToClipboardSettings = onGoToClipboardSettings,
-                cornerRadius = cornerRadius,
-            )
-        } else if (clipboardItems.isEmpty()) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(spacing),
-                contentAlignment = Alignment.Center,
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+            // Reserve room for the carousel even when the floating keyboard is narrow.
+            val actionSize = ((maxWidth - 12.dp).coerceAtLeast(0.dp) / 4).coerceAtMost(48.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.clipboard_empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        } else {
-            // Typed with the keyboard's own keys: see [ClipboardSearch] in KeyboardSearch.kt
-            SearchEntryField(
-                hint = stringResource(R.string.clipboard_search_hint),
-                onClick = onSearch,
-                text = query,
-            )
-
-            val shownItems = remember(clipboardItems, query) { searchClipboardItems(clipboardItems, query) }
-            val pinnedItems = shownItems.filter { it.isPinned }
-            val unpinnedItems = shownItems.filter { !it.isPinned }
-            if (shownItems.isEmpty()) NoMatches(stringResource(R.string.clipboard_search_no_matches))
-
-            LazyColumn(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = keyPadding.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                // Pinned section
-                if (pinnedItems.isNotEmpty()) {
-                    items(pinnedItems, key = { it.id }) { item ->
-                        ClipboardItemRow(
-                            item = item,
-                            onClick = { onItemClick(item) },
-                            onPaste = { onItemPaste(item) },
-                            onDelete = { onItemDelete(item) },
-                            onTogglePin = { onItemTogglePin(item) },
-                            cornerRadius = cornerRadius,
-                            vibrateOnTap = vibrateOnTap,
-                        )
+                val carouselModifier = Modifier.weight(1f)
+                if (isEnabled && pinnedItems.isNotEmpty()) {
+                    LazyRow(
+                        modifier = carouselModifier,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(pinnedItems, key = { it.id }) { item ->
+                            PinnedClipboardChip(
+                                item = item,
+                                onClick = { onItemClick(item) },
+                                onPreview = { previewId = item.id },
+                                vibrateOnTap = vibrateOnTap,
+                            )
+                        }
                     }
+                } else {
+                    Box(modifier = carouselModifier)
                 }
 
-                // Unpinned section
-                if (unpinnedItems.isNotEmpty()) {
-                    items(unpinnedItems, key = { it.id }) { item ->
-                        ClipboardItemRow(
-                            item = item,
-                            onClick = { onItemClick(item) },
-                            onPaste = { onItemPaste(item) },
-                            onDelete = { onItemDelete(item) },
-                            onTogglePin = { onItemTogglePin(item) },
-                            cornerRadius = cornerRadius,
-                            vibrateOnTap = vibrateOnTap,
-                        )
+                val colors = MaterialTheme.colorScheme
+                if (isEnabled) {
+                    ClipboardActionChip(
+                        icon = Icons.Outlined.Search,
+                        modifier = Modifier.size(actionSize),
+                        label = stringResource(R.string.clipboard_search_hint),
+                        containerColor = colors.secondaryContainer,
+                        contentColor = colors.onSecondaryContainer,
+                        enabled = clipboardItems.isNotEmpty(),
+                        onClick = onSearch,
+                    )
+                    ClipboardActionChip(
+                        icon = Icons.Outlined.DeleteSweep,
+                        modifier = Modifier.size(actionSize),
+                        label = stringResource(R.string.clipboard_clear_all),
+                        containerColor = colors.errorContainer,
+                        contentColor = colors.onErrorContainer,
+                        enabled = clipboardItems.any { !it.isPinned },
+                        onClick = {
+                            dismissPreview()
+                            onClearAll()
+                        },
+                    )
+                }
+                ClipboardActionChip(
+                    icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                    modifier = Modifier.size(actionSize),
+                    label = stringResource(R.string.clipboard_back),
+                    containerColor = colors.primaryContainer,
+                    contentColor = colors.onPrimaryContainer,
+                    onClick = if (preview == null) onBack else dismissPreview,
+                )
+            }
+        }
+
+        if (isEnabled && query.isNotBlank()) {
+            Text(
+                text = query,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        when {
+            !isEnabled -> {
+                ClipboardDisabledView(onGoToClipboardSettings, cornerRadius)
+            }
+
+            clipboardItems.isEmpty() -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.clipboard_empty),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            shownItems.isEmpty() -> {
+                NoMatches(stringResource(R.string.clipboard_search_no_matches))
+            }
+
+            else -> {
+                ClipboardPreviewLayout(
+                    item = preview,
+                    onDismiss = dismissPreview,
+                    onPaste = onItemPaste,
+                    onDelete = onItemDelete,
+                    onTogglePin = onItemTogglePin,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        userScrollEnabled = preview == null,
+                    ) {
+                        items(unpinnedItems, key = { it.id }) { item ->
+                            ClipboardItemRow(
+                                item = item,
+                                onClick = { onItemClick(item) },
+                                onPreview = { previewId = item.id },
+                                cornerRadius = cornerRadius,
+                                vibrateOnTap = vibrateOnTap,
+                            )
+                        }
                     }
                 }
             }
@@ -177,15 +225,12 @@ private fun ClipboardDisabledView(
     cornerRadius: Float,
 ) {
     Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(spacing),
+        modifier = Modifier.fillMaxSize().padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(spacing),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
                 text = stringResource(R.string.clipboard_disabled),
@@ -204,105 +249,73 @@ private fun ClipboardDisabledView(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ClipboardHeader(
-    onBack: () -> Unit,
-    onClearAll: () -> Unit,
-    showClearAll: Boolean,
-    height: Dp,
-    keyPadding: Int,
-    cornerRadius: Float,
+private fun ClipboardActionChip(
+    icon: ImageVector,
+    label: String,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
 ) {
-    val backTooltipState = rememberTooltipState()
-    val clearTooltipState = rememberTooltipState()
-    val backRightTooltipState = rememberTooltipState()
-
-    Surface(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(height)
-                .padding(keyPadding.dp)
-                .clip(RoundedCornerShape(cornerRadius.dp)),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        FilledIconButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            shape = RoundedCornerShape(14.dp),
+            colors =
+                IconButtonDefaults.filledIconButtonColors(
+                    containerColor = containerColor,
+                    contentColor = contentColor,
+                ),
         ) {
-            // Back button with tooltip (left side)
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                tooltip = {
-                    PlainTooltip {
-                        Text(stringResource(R.string.clipboard_back))
-                    }
-                },
-                state = backTooltipState,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = stringResource(R.string.clipboard_back),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-
-            Text(
-                text = stringResource(R.string.clipboard_history),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            // Right side buttons
-            Row {
-                // Clear all button with tooltip (only show when enabled)
-                if (showClearAll) {
-                    TooltipBox(
-                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = {
-                            PlainTooltip {
-                                Text(stringResource(R.string.clipboard_clear_all))
-                            }
-                        },
-                        state = clearTooltipState,
-                    ) {
-                        IconButton(onClick = onClearAll) {
-                            Icon(
-                                imageVector = Icons.Outlined.DeleteSweep,
-                                contentDescription = stringResource(R.string.clipboard_clear_all),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                }
-
-                // Back button (right side for right-handed users)
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                    tooltip = {
-                        PlainTooltip {
-                            Text(stringResource(R.string.clipboard_back))
-                        }
-                    },
-                    state = backRightTooltipState,
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = stringResource(R.string.clipboard_back),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
+            Icon(imageVector = icon, contentDescription = label, modifier = Modifier.size(20.dp))
         }
     }
 }
+
+@Composable
+private fun PinnedClipboardChip(
+    item: ClipboardItem,
+    onClick: () -> Unit,
+    onPreview: () -> Unit,
+    vibrateOnTap: Boolean,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier =
+            Modifier
+                .widthIn(max = 144.dp)
+                .heightIn(min = 40.dp)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .combinedClickable(
+                    onClickLabel = stringResource(R.string.clipboard_paste),
+                    onLongClickLabel = stringResource(R.string.clipboard_preview),
+                    onClick = onClick,
+                    onLongClick = onPreview,
+                    hapticFeedbackEnabled = vibrateOnTap,
+                ).padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        ClipboardPin()
+        Text(
+            text = item.singleLinePreview(),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            maxLines = 1,
+            overflow = TextOverflow.MiddleEllipsis,
+        )
+    }
+}
+
+private fun ClipboardItem.singleLinePreview(): String = text.replace("\n", " ").replace("\r", "")
 
 private fun formatTimestamp(timestamp: Long): String =
     android.text.format.DateUtils
@@ -314,142 +327,195 @@ private fun formatTimestamp(timestamp: Long): String =
         ).toString()
 
 @Composable
+private fun ClipboardPin() {
+    Icon(
+        imageVector = Icons.Outlined.PushPin,
+        contentDescription = null,
+        modifier = Modifier.size(16.dp),
+        tint = MaterialTheme.colorScheme.primary,
+    )
+}
+
+@Composable
+private fun ClipboardMetadata(
+    item: ClipboardItem,
+    horizontalAlignment: Alignment.Horizontal,
+) {
+    Column(horizontalAlignment = horizontalAlignment) {
+        Text(
+            text = formatTimestamp(item.timestamp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(R.string.clipboard_characters, item.text.length),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
 internal fun ClipboardItemRow(
     item: ClipboardItem,
     onClick: () -> Unit,
-    onPaste: () -> Unit,
-    onDelete: () -> Unit,
-    onTogglePin: () -> Unit,
+    onPreview: () -> Unit,
     cornerRadius: Float,
     vibrateOnTap: Boolean,
 ) {
-    var showContextMenu by remember { mutableStateOf(false) }
-    // Track the press location for context menu positioning
-    var pressOffset by remember { mutableStateOf(Offset.Zero) }
-    val density = LocalDensity.current
-    val view = LocalView.current
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(cornerRadius.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .combinedClickable(
+                    onClickLabel = stringResource(R.string.clipboard_paste),
+                    onLongClickLabel = stringResource(R.string.clipboard_preview),
+                    onClick = onClick,
+                    onLongClick = onPreview,
+                    hapticFeedbackEnabled = vibrateOnTap,
+                ).padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (item.isPinned) ClipboardPin()
+        Text(
+            text = item.singleLinePreview(),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.MiddleEllipsis,
+            modifier = Modifier.weight(1f),
+        )
+        ClipboardMetadata(item, Alignment.End)
+    }
+}
 
-    Box {
-        Surface(
-            modifier =
+@Composable
+internal fun ClipboardPreviewLayout(
+    item: ClipboardItem?,
+    onDismiss: () -> Unit,
+    onPaste: (ClipboardItem) -> Unit,
+    onDelete: (ClipboardItem) -> Unit,
+    onTogglePin: (ClipboardItem) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val backdrop =
+            if (item == null) {
                 Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(cornerRadius.dp))
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onTap = { onClick() },
-                            onLongPress = { offset ->
-                                pressOffset = offset
-                                showContextMenu = true
-                                if (vibrateOnTap) {
-                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                }
-                            },
-                        )
-                    },
-            color = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            Row(
+            } else {
+                Modifier.blur(4.dp).clearAndSetSemantics {}
+            }
+        Box(modifier = Modifier.matchParentSize().then(backdrop)) { content() }
+
+        if (item != null) {
+            Box(
                 modifier =
                     Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (item.isPinned) {
-                    Icon(
-                        imageVector = Icons.Outlined.PushPin,
-                        contentDescription = null,
-                        modifier = Modifier.size(spacing),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
-
-                Text(
-                    text = item.text.replace("\n", " ").replace("\r", ""),
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.MiddleEllipsis,
-                    modifier = Modifier.weight(1f),
+                        .matchParentSize()
+                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.12f))
+                        .clickable(interactionSource = null, indication = null, onClick = onDismiss)
+                        .clearAndSetSemantics {},
+            )
+            key(item.id) {
+                ClipboardPreviewCard(
+                    item = item,
+                    onDismiss = onDismiss,
+                    onPaste = {
+                        onDismiss()
+                        onPaste(item)
+                    },
+                    onTogglePin = {
+                        onDismiss()
+                        onTogglePin(item)
+                    },
+                    onDelete = {
+                        onDismiss()
+                        onDelete(item)
+                    },
                 )
-
-                Column(
-                    horizontalAlignment = Alignment.End,
-                ) {
-                    Text(
-                        text = formatTimestamp(item.timestamp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    Text(
-                        text = stringResource(R.string.clipboard_characters, item.text.length),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
         }
+    }
+}
 
-        // Context menu positioned at the long-press location
-        val menuOffset =
-            with(density) {
-                DpOffset(pressOffset.x.toDp(), pressOffset.y.toDp())
+@Composable
+private fun ClipboardPreviewCard(
+    item: ClipboardItem,
+    onDismiss: () -> Unit,
+    onPaste: () -> Unit,
+    onTogglePin: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val title = stringResource(R.string.clipboard_preview)
+    Surface(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(4.dp)
+                .semantics { paneTitle = title },
+        color = colors.surfaceContainerHigh,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, colors.primary),
+        shadowElevation = 4.dp,
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.clipboard_preview_close),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
-        DropdownMenu(
-            expanded = showContextMenu,
-            onDismissRequest = { showContextMenu = false },
-            offset = menuOffset,
-            properties = PopupProperties(focusable = false),
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.clipboard_paste)) },
-                onClick = {
-                    showContextMenu = false
-                    onPaste()
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.ContentPaste,
-                        contentDescription = null,
-                    )
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.clipboard_delete)) },
-                onClick = {
-                    showContextMenu = false
-                    onDelete()
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Delete,
-                        contentDescription = null,
-                    )
-                },
-            )
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        if (item.isPinned) {
-                            stringResource(R.string.clipboard_unpin)
-                        } else {
-                            stringResource(R.string.clipboard_pin)
-                        },
-                    )
-                },
-                onClick = {
-                    showContextMenu = false
-                    onTogglePin()
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.PushPin,
-                        contentDescription = null,
-                    )
-                },
-            )
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f, fill = false)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(text = item.text, style = MaterialTheme.typography.bodyLarge)
+                ClipboardMetadata(item, Alignment.Start)
+            }
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                FilledTonalButton(onClick = onPaste, contentPadding = padding) {
+                    Text(stringResource(R.string.clipboard_paste), maxLines = 1)
+                }
+                FilledTonalButton(onClick = onTogglePin, contentPadding = padding) {
+                    val pinLabel = if (item.isPinned) R.string.clipboard_unpin else R.string.clipboard_pin
+                    Text(stringResource(pinLabel), maxLines = 1)
+                }
+                FilledTonalButton(
+                    onClick = onDelete,
+                    contentPadding = padding,
+                    colors =
+                        ButtonDefaults.filledTonalButtonColors(
+                            containerColor = colors.errorContainer,
+                            contentColor = colors.onErrorContainer,
+                        ),
+                ) {
+                    Text(stringResource(R.string.clipboard_delete), maxLines = 1)
+                }
+            }
         }
     }
 }

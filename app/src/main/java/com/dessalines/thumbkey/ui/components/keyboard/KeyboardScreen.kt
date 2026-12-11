@@ -904,9 +904,9 @@ fun KeyboardScreen(
             val clipboardHistoryEnabled =
                 (settings?.clipboardHistoryEnabled ?: DEFAULT_CLIPBOARD_HISTORY_ENABLED).toBool()
 
-            // Calculate keyboard height based on number of rows
+            // Leave space to read the clip even with a short custom key height.
             val rowCount = keyboardDefinition.modes.main.arr.size
-            val keyboardHeight = Dp(effectiveKeyHeight * rowCount)
+            val keyboardHeight = (effectiveKeyHeight * rowCount).dp.coerceAtLeast(192.dp)
 
             // Perform auto-cleanup when entering clipboard view, and clear all if disabled
             LaunchedEffect(Unit) {
@@ -991,7 +991,6 @@ fun KeyboardScreen(
                             mode = KeyboardMode.MAIN
                         },
                         query = search.queryOf(KeyboardSearchTarget.CLIPBOARD),
-                        keyHeight = effectiveKeyHeight,
                         keyPadding = keyPadding,
                         cornerRadius = cornerRadius,
                         vibrateOnTap = vibrateOnTap,
