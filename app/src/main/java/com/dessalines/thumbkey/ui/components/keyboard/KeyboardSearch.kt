@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
@@ -37,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -470,11 +472,38 @@ fun ClipboardSearch(
                 )
             }
         }
-        SearchBar(
-            field = field,
-            query = state.query,
-            hint = stringResource(R.string.clipboard_search_hint),
-            onClose = if (preview == null) onClose else dismissPreview,
-        )
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        4.dp,
+                    ).clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SearchField(
+                text = state.query,
+                hint = stringResource(R.string.clipboard_search_hint),
+                selection = field.selection,
+                modifier = Modifier.weight(1f),
+            )
+            if (state.query.isNotEmpty()) {
+                IconButton(onClick = { field.clear() }) {
+                    Icon(
+                        Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.sketch_clear_search),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            IconButton(onClick = if (preview == null) onClose else dismissPreview) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = stringResource(R.string.search_back),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
     }
 }

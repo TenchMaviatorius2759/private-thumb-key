@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,14 +27,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -120,6 +119,8 @@ fun ClipboardHistoryScreen(
                         items(pinnedItems, key = { it.id }) { item ->
                             PinnedClipboardChip(
                                 item = item,
+                                selected = preview?.id == item.id,
+                                dimmed = preview != null && preview.id != item.id,
                                 onClick = { onItemClick(item) },
                                 onPreview = { previewId = item.id },
                                 vibrateOnTap = vibrateOnTap,
@@ -282,6 +283,8 @@ private fun ClipboardActionChip(
 @Composable
 private fun PinnedClipboardChip(
     item: ClipboardItem,
+    selected: Boolean,
+    dimmed: Boolean,
     onClick: () -> Unit,
     onPreview: () -> Unit,
     vibrateOnTap: Boolean,
@@ -291,9 +294,10 @@ private fun PinnedClipboardChip(
         modifier =
             Modifier
                 .widthIn(max = 144.dp)
+                .then(if (dimmed) Modifier.blur(4.dp) else Modifier)
                 .heightIn(min = 40.dp)
                 .clip(shape)
-                .background(MaterialTheme.colorScheme.primaryContainer)
+                .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer)
                 .combinedClickable(
                     onClickLabel = stringResource(R.string.clipboard_paste),
                     onLongClickLabel = stringResource(R.string.clipboard_preview),
@@ -304,11 +308,16 @@ private fun PinnedClipboardChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        ClipboardPin()
+        Icon(
+            Icons.Outlined.PushPin,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+        )
         Text(
             text = item.singleLinePreview(),
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
             maxLines = 1,
             overflow = TextOverflow.MiddleEllipsis,
         )
@@ -378,12 +387,15 @@ internal fun ClipboardItemsList(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         userScrollEnabled = scrollEnabled,
     ) {
-        items(clips, key = { it.id }) { item ->
+        items(clips.size, key = { clips[it].id }) { index ->
+            val item = clips[index]
             ClipboardItemRow(
                 item = item,
                 onClick = { onItemClick(item) },
                 onPreview = { onItemPreview(item) },
                 cornerRadius = cornerRadius,
+                first = index == 0,
+                last = index == clips.lastIndex,
                 vibrateOnTap = vibrateOnTap,
             )
         }
@@ -396,6 +408,8 @@ private fun ClipboardItemRow(
     onClick: () -> Unit,
     onPreview: () -> Unit,
     cornerRadius: Float,
+    first: Boolean,
+    last: Boolean,
     vibrateOnTap: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -404,8 +418,14 @@ private fun ClipboardItemRow(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(cornerRadius.dp))
-                .background(colors.surfaceContainer)
+                .clip(
+                    RoundedCornerShape(
+                        topStart = if (first) cornerRadius.dp else 4.dp,
+                        topEnd = if (first) cornerRadius.dp else 4.dp,
+                        bottomStart = if (last) cornerRadius.dp else 4.dp,
+                        bottomEnd = if (last) cornerRadius.dp else 4.dp,
+                    ),
+                ).background(colors.surfaceContainer)
                 .combinedClickable(
                     onClickLabel = stringResource(R.string.clipboard_paste),
                     onLongClickLabel = stringResource(R.string.clipboard_preview),
@@ -538,31 +558,36 @@ private fun ClipboardPreviewCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(text = item.text, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
-                ClipboardMetadata(item, compact = false)
             }
             Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                val padding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                FilledTonalButton(onClick = onPaste, contentPadding = padding) {
-                    Text(stringResource(R.string.clipboard_paste), maxLines = 1)
-                }
-                FilledTonalButton(onClick = onTogglePin, contentPadding = padding) {
-                    val pinLabel = if (item.isPinned) R.string.clipboard_unpin else R.string.clipboard_pin
-                    Text(stringResource(pinLabel), maxLines = 1)
-                }
-                FilledTonalButton(
+                ClipboardMetadata(item, compact = false, modifier = Modifier.weight(1f))
+                ClipboardActionChip(
+                    Icons.Outlined.ContentPaste,
+                    stringResource(R.string.clipboard_paste),
+                    colors.secondaryContainer,
+                    colors.onSecondaryContainer,
+                    modifier = Modifier.size(40.dp),
+                    onClick = onPaste,
+                )
+                ClipboardActionChip(
+                    Icons.Outlined.PushPin,
+                    stringResource(if (item.isPinned) R.string.clipboard_unpin else R.string.clipboard_pin),
+                    colors.secondaryContainer,
+                    colors.onSecondaryContainer,
+                    modifier = Modifier.size(40.dp),
+                    onClick = onTogglePin,
+                )
+                ClipboardActionChip(
+                    Icons.Outlined.Delete,
+                    stringResource(R.string.clipboard_delete),
+                    colors.errorContainer,
+                    colors.onErrorContainer,
+                    modifier = Modifier.size(40.dp),
                     onClick = onDelete,
-                    contentPadding = padding,
-                    colors =
-                        ButtonDefaults.filledTonalButtonColors(
-                            containerColor = colors.errorContainer,
-                            contentColor = colors.onErrorContainer,
-                        ),
-                ) {
-                    Text(stringResource(R.string.clipboard_delete), maxLines = 1)
-                }
+                )
             }
         }
     }
