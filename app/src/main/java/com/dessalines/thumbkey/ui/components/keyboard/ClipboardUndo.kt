@@ -36,7 +36,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -110,13 +109,12 @@ fun ClipboardUndoBar(
                 pluralStringResource(R.plurals.clipboard_items_deleted, count, count)
             }
 
-        // A bar a bit lighter than the keyboard in a dark theme, as in Telegram, and a dark
-        // one in a light theme, so it stands out either way
+        // inverseSurface is the theme's contrasting bar. readableOn keeps the label off a
+        // fill the theme's on-color cannot actually be read against.
         val colors = MaterialTheme.colorScheme
-        val dark = colors.surface.luminance() < 0.5f
-        val background = if (dark) colors.surfaceContainerHighest else colors.inverseSurface
-        val content = if (dark) colors.onSurface else colors.inverseOnSurface
-        val accent = if (dark) colors.primary else colors.inversePrimary
+        val background = colors.inverseSurface
+        val content = colors.readableOn(background, colors.inverseOnSurface)
+        val accent = colors.readableOn(background, colors.inversePrimary, minimum = 3.0)
 
         Surface(
             modifier =

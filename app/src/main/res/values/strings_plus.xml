@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Strings only this fork of Thumb Key has, kept apart from the original's strings.xml -->
 <resources>
+    <string name="clipboard_clear_unpinned">Delete all except pinned</string>
     <string name="save_sensitive_clips">Save protected clips</string>
     <string name="save_sensitive_clips_description">Also keep text that password managers and other apps mark as sensitive, such as passwords. It\'s stored unencrypted in the history.</string>
     <string name="slide_cursor_precise">Precise: one character per step</string>

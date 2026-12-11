@@ -9,6 +9,7 @@
     <string name="emoji_search_no_matches">Эмодзи не найдены</string>
     <string name="clipboard_search_hint">Поиск в буфере обмена</string>
     <string name="clipboard_search_no_matches">Записи не найдены</string>
+    <string name="clipboard_clear_unpinned">Удалить всё, кроме закреплённых</string>
     <string name="keyboard_opacity">Непрозрачность клавиатуры: %1$s%%</string>
     <string name="floating_handle_position">Положение ручки плавающей клавиатуры</string>
     <string name="bottom">Снизу</string>

@@ -930,7 +930,7 @@ fun KeyboardScreen(
         } else if (mode == KeyboardMode.CLIPBOARD) {
             // Leave space to read the clip even with a short custom key height.
             val rowCount = keyboardDefinition.modes.main.arr.size
-            val keyboardHeight = (effectiveKeyHeight * rowCount).dp.coerceAtLeast(192.dp)
+            val keyboardHeight = (effectiveKeyHeight * rowCount).dp.coerceAtLeast(ClipboardMetrics.PanelMinHeight)
 
             LaunchedEffect(settings?.clipboardHistoryEnabled) {
                 if (settings != null) clipboardRepository.cleanUpHistory()
@@ -990,7 +990,9 @@ fun KeyboardScreen(
                             search.target = KeyboardSearchTarget.CLIPBOARD
                             mode = KeyboardMode.MAIN
                         },
+                        onClearQuery = { search.clearQuery(KeyboardSearchTarget.CLIPBOARD) },
                         query = search.queryOf(KeyboardSearchTarget.CLIPBOARD),
+                        searchField = null,
                         keyPadding = keyPadding,
                         cornerRadius = cornerRadius,
                         vibrateOnTap = vibrateOnTap,
@@ -1423,7 +1425,6 @@ fun KeyboardScreen(
                     ClipboardSearch(
                         state = search,
                         clipboardItems = clipboardItems,
-                        height = searchResultsHeight,
                         keyPadding = keyPadding,
                         cornerRadius = cornerRadius,
                         vibrateOnTap = vibrateOnTap,
@@ -1435,6 +1436,7 @@ fun KeyboardScreen(
                         onItemPaste = pasteClip,
                         onItemDelete = deleteClip,
                         onItemTogglePin = toggleClipPin,
+                        onClearAll = { deleteClipsWithUndo(clipboardRepository::clearUnpinned) },
                         onEnter = returnFromSearch,
                         onClose = closeSearch,
                         undoBar = clipboardUndoBar,

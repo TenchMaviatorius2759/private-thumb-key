@@ -16,9 +16,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
@@ -38,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -410,14 +406,13 @@ fun searchClipboardItems(
 }
 
 /**
- * The clipboard history's search, over the keyboard while its letter keys type the query.
- * Pinned items come first, as in the history.
+ * Clipboard search above the keys. The same history screen, with the keys typing into its
+ * pill. Enter returns to the history, still filtered; Back leaves the search.
  */
 @Composable
 fun ClipboardSearch(
     state: KeyboardSearchState,
     clipboardItems: List<ClipboardItem>,
-    height: Dp,
     keyPadding: Int,
     cornerRadius: Float,
     vibrateOnTap: Boolean,
@@ -425,85 +420,30 @@ fun ClipboardSearch(
     onItemPaste: (ClipboardItem) -> Unit,
     onItemDelete: (ClipboardItem) -> Unit,
     onItemTogglePin: (ClipboardItem) -> Unit,
+    onClearAll: () -> Unit,
     onEnter: () -> Unit,
     onClose: () -> Unit,
     undoBar: @Composable () -> Unit = {},
 ) {
     val field = rememberRedirectedField(state, onEnter)
-    val results =
-        remember(clipboardItems, state.query) {
-            searchClipboardItems(clipboardItems, state.query).sortedByDescending { it.isPinned }
-        }
-    // New results show from the top, as in the emoji search
-    val listState = rememberLazyListState()
-    LaunchedEffect(state.query) { listState.scrollToItem(0) }
-    var previewId by remember(state.query) { mutableStateOf<Int?>(null) }
-    val preview = results.firstOrNull { it.id == previewId }
-    LaunchedEffect(preview) { if (preview == null) previewId = null }
-    val dismissPreview = { previewId = null }
-
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        val resultsHeight = height.coerceAtLeast(if (preview == null) 104.dp else 144.dp)
-        ClipboardPreviewLayout(
-            item = preview,
-            onDismiss = dismissPreview,
-            onPaste = onItemPaste,
-            onDelete = onItemDelete,
-            onTogglePin = onItemTogglePin,
-            modifier = Modifier.height(resultsHeight).padding(horizontal = keyPadding.dp),
-            undoBar = undoBar,
-        ) {
-            if (results.isEmpty()) {
-                NoMatches(stringResource(R.string.clipboard_search_no_matches))
-            } else {
-                ClipboardItemsList(
-                    clips = results,
-                    onItemClick = onItemClick,
-                    onItemPreview = { previewId = it.id },
-                    cornerRadius = cornerRadius,
-                    vibrateOnTap = vibrateOnTap,
-                    scrollEnabled = preview == null,
-                    listState = listState,
-                )
-            }
-        }
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        4.dp,
-                    ).clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SearchField(
-                text = state.query,
-                hint = stringResource(R.string.clipboard_search_hint),
-                selection = field.selection,
-                modifier = Modifier.weight(1f),
-            )
-            if (state.query.isNotEmpty()) {
-                IconButton(onClick = { field.clear() }) {
-                    Icon(
-                        Icons.Outlined.Close,
-                        contentDescription = stringResource(R.string.sketch_clear_search),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-            IconButton(onClick = if (preview == null) onClose else dismissPreview) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.search_back),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-    }
+    ClipboardHistoryScreen(
+        clipboardItems = clipboardItems,
+        isEnabled = true,
+        onItemClick = onItemClick,
+        onItemPaste = onItemPaste,
+        onItemDelete = onItemDelete,
+        onItemTogglePin = onItemTogglePin,
+        onBack = onClose,
+        onClearAll = onClearAll,
+        onGoToClipboardSettings = {},
+        onSearch = onEnter,
+        onClearQuery = field::clear,
+        query = state.query,
+        searchField = field,
+        keyPadding = keyPadding,
+        cornerRadius = cornerRadius,
+        vibrateOnTap = vibrateOnTap,
+        overlay = true,
+        undoBar = undoBar,
+    )
 }
