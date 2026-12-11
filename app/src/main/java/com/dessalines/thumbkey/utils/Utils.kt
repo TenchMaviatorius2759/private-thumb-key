@@ -1355,81 +1355,40 @@ fun performKeyAction(
         }
 
         KeyAction.Cut -> {
-            fun performCut() {
+            keyboardSettings.textProcessor?.handleFinishInput(ime)
+            withClipboardSelection(ime) { connection ->
                 if (ime.clipboardUsePrivate()) {
-                    val text = ime.currentInputConnection.getSelectedText(0).toString()
-                    ime.clipboardAddPrivateClip(text)?.let {
-                        ime.currentInputConnection.commitText("", 1)
+                    val text = connection.getSelectedText(0)
+                    if (!text.isNullOrEmpty() && ime.clipboardAddPrivateClip(text.toString()) != null) {
+                        connection.commitText("", 1)
                     }
                 } else {
-                    ime.currentInputConnection.performContextMenuAction(android.R.id.cut)
+                    connection.performContextMenuAction(android.R.id.cut)
                 }
-            }
-
-            keyboardSettings.textProcessor?.handleFinishInput(ime)
-            if (ime.currentInputConnection.getSelectedText(0).isNullOrEmpty()) {
-                // Nothing selected, so cut all the text
-                ime.currentInputConnection.performContextMenuAction(android.R.id.selectAll)
-                // Wait a bit for the select all to complete.
-                val delayInMillis = 100L
-                Handler(Looper.getMainLooper()).postDelayed({
-                    performCut()
-                }, delayInMillis)
-            } else {
-                performCut()
             }
         }
 
         KeyAction.Copy -> {
-            fun performCopy() {
-                if (ime.clipboardUsePrivate()) {
-                    val text = ime.currentInputConnection.getSelectedText(0)
-                    if (text != null) {
-                        ime.clipboardAddPrivateClip(text.toString())?.let {
-                            // Text successfully added to clipboard history
-                            val message = ime.getString(R.string.copy)
-                            Toast.makeText(ime, message, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                } else {
-                    ime.currentInputConnection.performContextMenuAction(android.R.id.copy)
-                    val message = ime.getString(R.string.copy)
-                    Toast.makeText(ime, message, Toast.LENGTH_SHORT).show()
-                }
-            }
             keyboardSettings.textProcessor?.handleFinishInput(ime)
-            if (ime.currentInputConnection.getSelectedText(0).isNullOrEmpty()) {
-                // Nothing selected, so copy all the text
-                ime.currentInputConnection.performContextMenuAction(android.R.id.selectAll)
-                // Wait a bit for the select all to complete.
-                val delayInMillis = 100L
-                Handler(Looper.getMainLooper()).postDelayed({
-                    performCopy()
-                }, delayInMillis)
-            } else {
-                performCopy()
+            withClipboardSelection(ime) { connection ->
+                val copied =
+                    if (ime.clipboardUsePrivate()) {
+                        val text = connection.getSelectedText(0)
+                        !text.isNullOrEmpty() && ime.clipboardAddPrivateClip(text.toString()) != null
+                    } else {
+                        connection.performContextMenuAction(android.R.id.copy)
+                    }
+                if (copied) Toast.makeText(ime, ime.getString(R.string.copy), Toast.LENGTH_SHORT).show()
             }
         }
 
         KeyAction.Paste -> {
             keyboardSettings.textProcessor?.handleFinishInput(ime)
-            if (!ime.clipboardUsePrivate()) {
-                // Standard clipboard behavior
+            val text = if (ime.clipboardUsePrivate()) ime.clipboardGetLastClip() else null
+            if (text != null) {
+                ime.currentInputConnection.commitText(text, 1)
+            } else {
                 ime.currentInputConnection.performContextMenuAction(android.R.id.paste)
-            } else { // Private clipboard
-                // Here, `clipboardWasLastCopyDoneViaSystem` is used to manage data with a non-text MEME type.
-                // When copying data with a MEME type different than a text, e.g. a picture, it is not added to the history, as it’s not a text. With standard paste it’s not an issue as the paste will still paste it.
-                // However if we paste from the internal clipboard, it will paste the latest string in the history, and not the picture that was only in the system clipboard.
-                if (ime.clipboardWasLastCopyDoneViaSystem()) {
-                    // Latest clip is present in the system clipboard, might be absent from internal clipboard
-                    ime.currentInputConnection.performContextMenuAction(android.R.id.paste)
-                } else {
-                    // Latest clip is in the internal clipboard
-                    val text = ime.clipboardGetLastClip()
-                    if (!text.isNullOrEmpty()) {
-                        ime.currentInputConnection.commitText(text, 1)
-                    }
-                }
             }
         }
 
@@ -1661,6 +1620,23 @@ private fun switchToVoiceInputMethod(
     }
 }
 
+private fun withClipboardSelection(
+    ime: IMEService,
+    action: (InputConnection) -> Unit,
+) {
+    val connection: InputConnection? = ime.currentInputConnection
+    if (connection == null) return
+    if (connection.getSelectedText(0).isNullOrEmpty()) {
+        connection.performContextMenuAction(android.R.id.selectAll)
+        // Let the editor apply the selection, and discard the action if the editor changed.
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (ime.currentInputConnection === connection) action(connection)
+        }, 100L)
+    } else {
+        action(connection)
+    }
+}
+
 /**
  * Returns the current IME action, or IME_FLAG_NO_ENTER_ACTION if there is none.
  */
@@ -1774,12 +1750,23 @@ fun isUriOrEmailOrPasswordField(ime: IMEService): Boolean {
 }
 
 fun isPasswordField(ime: IMEService): Boolean {
-    val inputType = ime.currentInputEditorInfo.inputType and (InputType.TYPE_MASK_VARIATION)
-    return listOf(
-        InputType.TYPE_TEXT_VARIATION_PASSWORD,
-        InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
-        InputType.TYPE_NUMBER_VARIATION_PASSWORD,
-    ).contains(inputType)
+    val inputType = ime.currentInputEditorInfo?.inputType ?: return false
+    val variation = inputType and InputType.TYPE_MASK_VARIATION
+    return when (inputType and InputType.TYPE_MASK_CLASS) {
+        InputType.TYPE_CLASS_TEXT -> {
+            variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        }
+
+        InputType.TYPE_CLASS_NUMBER -> {
+            variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+
+        else -> {
+            false
+        }
+    }
 }
 
 fun deleteWordBeforeCursor(ime: IMEService) {

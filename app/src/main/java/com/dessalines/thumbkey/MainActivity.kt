@@ -45,7 +45,7 @@ class ThumbkeyApplication : Application() {
     val appSettingsRepository by lazy { AppSettingsRepository(database.appSettingsDao()) }
     val clipboardRepository by lazy {
         ClipboardRepository(
-            clipboardDatabase.clipboardItemDao(),
+            clipboardDatabase,
             database.appSettingsDao(),
         )
     }

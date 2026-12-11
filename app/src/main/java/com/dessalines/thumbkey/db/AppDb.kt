@@ -825,10 +825,13 @@ class AppSettingsViewModel(
             repository.updateKeyModifications(behavior)
         }
 
-    fun updateClipboardSettings(clipboardSettings: ClipboardSettingsUpdate) =
-        viewModelScope.launch {
-            repository.updateClipboardSettings(clipboardSettings)
-        }
+    fun updateClipboardSettings(
+        clipboardSettings: ClipboardSettingsUpdate,
+        onUpdated: suspend () -> Unit,
+    ) = viewModelScope.launch {
+        repository.updateClipboardSettings(clipboardSettings)
+        onUpdated()
+    }
 
     fun updateOtherSettings(otherSettings: OtherSettingsUpdate) =
         viewModelScope.launch {

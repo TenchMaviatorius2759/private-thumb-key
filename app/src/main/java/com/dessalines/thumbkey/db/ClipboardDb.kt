@@ -13,8 +13,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.room.Update
-import kotlinx.coroutines.flow.Flow
+import androidx.room.Transaction
 
 @Entity(tableName = "ClipboardItem")
 data class ClipboardItem(
@@ -36,17 +35,40 @@ interface ClipboardItemDao {
     @Query("SELECT * FROM ClipboardItem WHERE id = :id")
     suspend fun getById(id: Int): ClipboardItem?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert
     suspend fun insert(item: ClipboardItem): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(items: List<ClipboardItem>)
 
-    @Update
-    suspend fun update(item: ClipboardItem)
+    @Query("UPDATE ClipboardItem SET timestamp = :timestamp WHERE id = :id")
+    suspend fun updateTimestamp(
+        id: Int,
+        timestamp: Long,
+    )
+
+    @Query("UPDATE ClipboardItem SET is_pinned = NOT is_pinned WHERE id = :id")
+    suspend fun togglePin(id: Int)
 
     @Delete
     suspend fun delete(item: ClipboardItem)
+
+    @Query("SELECT * FROM ClipboardItem WHERE is_pinned = 0 ORDER BY timestamp DESC")
+    suspend fun getUnpinnedItems(): List<ClipboardItem>
+
+    @Transaction
+    suspend fun deleteAndGetItem(id: Int): List<ClipboardItem> {
+        val item = getById(id) ?: return emptyList()
+        delete(item)
+        return listOf(item)
+    }
+
+    @Transaction
+    suspend fun clearAndGetUnpinnedItems(): List<ClipboardItem> {
+        val items = getUnpinnedItems()
+        clearUnpinnedItems()
+        return items
+    }
 
     @Query("DELETE FROM ClipboardItem WHERE is_pinned = 0")
     suspend fun clearUnpinnedItems()

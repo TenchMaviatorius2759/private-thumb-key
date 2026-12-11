@@ -1,107 +1,81 @@
 package com.dessalines.thumbkey.db
 
-import androidx.annotation.WorkerThread
 import androidx.lifecycle.LiveData
+import androidx.room.withTransaction
 import com.dessalines.thumbkey.utils.toBool
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class ClipboardRepository(
-    private val clipboardItemDao: ClipboardItemDao,
+    private val database: ClipboardDB,
     private val appSettingsDao: AppSettingsDao,
 ) {
+    private val clipboardItemDao = database.clipboardItemDao()
     val allClipboardItems: LiveData<List<ClipboardItem>> = clipboardItemDao.getAllClipboardItems()
 
-    @WorkerThread
     suspend fun addItem(text: String) {
-        val settings = appSettingsDao.getSettingsSync()
-        if (settings?.clipboardHistoryEnabled?.toBool() != true) return
-
-        clearExpired()
-
-        val existingItem = clipboardItemDao.findByText(text)
-        if (existingItem != null) {
-            clipboardItemDao.update(existingItem.copy(timestamp = System.currentTimeMillis()))
-            return
-        }
-
-        val item = ClipboardItem(text = text)
-        clipboardItemDao.insert(item)
-
-        if (settings.clipboardSizeLimitEnabled.toBool()) {
-            enforceSizeLimit(settings.clipboardMaxSize)
+        database.withTransaction {
+            val settings = clipboardSettings() ?: return@withTransaction
+            if (!settings.clipboardHistoryEnabled.toBool()) return@withTransaction
+            clearExpired(settings)
+            val existing = clipboardItemDao.findByText(text)
+            if (existing == null) {
+                clipboardItemDao.insert(ClipboardItem(text = text))
+                enforceSizeLimit(settings)
+            } else {
+                updateTimestampToNow(existing)
+            }
         }
     }
 
-    /**
-     * Sets `item`'s timestamp to now, as when it's pasted from the history. Clips are ordered
-     * by timestamp, and the oldest unpinned ones are the first dropped at the size limit.
-     */
-    @WorkerThread
+    /** Updates recency without writing an older snapshot of the entry's pin state. */
     suspend fun updateTimestampToNow(item: ClipboardItem) {
-        clipboardItemDao.update(item.copy(timestamp = System.currentTimeMillis()))
+        clipboardItemDao.updateTimestamp(item.id, System.currentTimeMillis())
     }
 
-    @WorkerThread
     suspend fun togglePin(item: ClipboardItem) {
-        clipboardItemDao.update(item.copy(isPinned = !item.isPinned))
+        clipboardItemDao.togglePin(item.id)
     }
 
-    @WorkerThread
-    suspend fun deleteItem(item: ClipboardItem) {
-        clipboardItemDao.delete(item)
-    }
+    suspend fun deleteItem(item: ClipboardItem): List<ClipboardItem> = clipboardItemDao.deleteAndGetItem(item.id)
 
-    /**
-     * Puts back clips that were deleted, as when a deletion is undone. They keep their id,
-     * timestamp and pin. A clip whose text was copied again since is skipped, so the history
-     * doesn't hold the same text twice.
-     */
-    @WorkerThread
+    /** Restores deleted entries unless their text was copied again or history was disabled. */
     suspend fun restoreItems(items: List<ClipboardItem>) {
-        // Nothing comes back once the history is turned off, as it clears it
-        val settings = appSettingsDao.getSettingsSync()
-        if (settings?.clipboardHistoryEnabled?.toBool() != true) return
-
-        val toRestore = items.filter { clipboardItemDao.findByText(it.text) == null }
-        if (toRestore.isNotEmpty()) {
-            clipboardItemDao.insertAll(toRestore)
-        }
-        // The same limits as for new clips: the auto-cleanup age, and the size limit
-        clearExpired()
-        if (settings.clipboardSizeLimitEnabled.toBool()) {
-            enforceSizeLimit(settings.clipboardMaxSize)
+        database.withTransaction {
+            val settings = clipboardSettings() ?: return@withTransaction
+            if (!settings.clipboardHistoryEnabled.toBool()) return@withTransaction
+            val toRestore = items.filter { clipboardItemDao.findByText(it.text) == null }
+            if (toRestore.isNotEmpty()) clipboardItemDao.insertAll(toRestore)
+            clearExpired(settings)
+            enforceSizeLimit(settings)
         }
     }
 
-    @WorkerThread
-    suspend fun clearAll() {
-        clipboardItemDao.clearAll()
+    suspend fun clearUnpinned(): List<ClipboardItem> = clipboardItemDao.clearAndGetUnpinnedItems()
+
+    suspend fun cleanUpHistory() {
+        database.withTransaction {
+            val settings = clipboardSettings() ?: return@withTransaction
+            if (settings.clipboardHistoryEnabled.toBool()) {
+                clearExpired(settings)
+                enforceSizeLimit(settings)
+            } else {
+                clipboardItemDao.clearAll()
+            }
+        }
     }
 
-    @WorkerThread
-    suspend fun clearUnpinned() {
-        clipboardItemDao.clearUnpinnedItems()
-    }
+    private suspend fun clipboardSettings(): AppSettings? = withContext(Dispatchers.IO) { appSettingsDao.getSettingsSync() }
 
-    @WorkerThread
-    suspend fun clearExpired() {
-        val settings = appSettingsDao.getSettingsSync() ?: return
+    private suspend fun clearExpired(settings: AppSettings) {
         if (!settings.clipboardAutoCleanupEnabled.toBool()) return
-
-        val cutoffTime = System.currentTimeMillis() - (settings.clipboardCleanupAfterMinutes * 60 * 1000L)
+        val cutoffTime = System.currentTimeMillis() - (settings.clipboardCleanupAfterMinutes * 60_000L)
         clipboardItemDao.deleteOlderThan(cutoffTime)
     }
 
-    private suspend fun enforceSizeLimit(maxSize: Int) {
-        val unpinnedCount = clipboardItemDao.getUnpinnedCount()
-        if (unpinnedCount > maxSize) {
-            clipboardItemDao.deleteOldestUnpinned(unpinnedCount - maxSize)
-        }
-    }
-
-    @WorkerThread
-    suspend fun enforceSizeLimit() {
-        val settings = appSettingsDao.getSettingsSync() ?: return
+    private suspend fun enforceSizeLimit(settings: AppSettings) {
         if (!settings.clipboardSizeLimitEnabled.toBool()) return
-        enforceSizeLimit(settings.clipboardMaxSize)
+        val excess = clipboardItemDao.getUnpinnedCount() - settings.clipboardMaxSize
+        if (excess > 0) clipboardItemDao.deleteOldestUnpinned(excess)
     }
 }

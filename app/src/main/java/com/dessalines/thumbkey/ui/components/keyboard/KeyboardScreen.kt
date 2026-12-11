@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,9 +114,10 @@ import com.dessalines.thumbkey.utils.isPasswordField
 import com.dessalines.thumbkey.utils.keyboardPositionToAlignment
 import com.dessalines.thumbkey.utils.resolveKeyboardDefinition
 import com.dessalines.thumbkey.utils.toBool
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.collections.sortedBy
 import kotlin.time.TimeMark
 
@@ -159,8 +161,7 @@ fun KeyboardScreen(
     // while the keyboard is closed
     val sketch = ctx.sketchState
 
-    // The emoji, clipboard and sketch mode searches, typed with the layout's letter keys. Their
-    // queries are kept while the keyboard is closed, like sketch mode's drawing.
+    // The emoji, clipboard and sketch mode searches, typed with the layout's letter keys.
     val search = ctx.searchState
     LaunchedEffect(mode, search.target) {
         // Opening the emoji picker, the clipboard history or sketch mode closes any search
@@ -226,30 +227,58 @@ fun KeyboardScreen(
 
     val clipboardItems by clipboardRepository.allClipboardItems.observeAsState(initial = emptyList())
 
-    // Clips just deleted from the clipboard history, which its undo bar can put back
+    val clipboardHistoryEnabled =
+        (settings?.clipboardHistoryEnabled ?: DEFAULT_CLIPBOARD_HISTORY_ENABLED).toBool()
+    val clipboardScope = rememberCoroutineScope()
+    val clipboardDeletion = remember { Mutex() }
     var clipboardUndo by remember { mutableStateOf<ClipboardUndo?>(null) }
 
-    // Leaving the clipboard history and its search makes the deletion final
-    LaunchedEffect(mode, search.target) {
-        if (mode != KeyboardMode.CLIPBOARD && search.target != KeyboardSearchTarget.CLIPBOARD) {
+    LaunchedEffect(mode, search.target, clipboardHistoryEnabled) {
+        if (!clipboardHistoryEnabled || (mode != KeyboardMode.CLIPBOARD && search.target != KeyboardSearchTarget.CLIPBOARD)) {
             clipboardUndo = null
         }
+        if (!clipboardHistoryEnabled && search.target == KeyboardSearchTarget.CLIPBOARD) closeSearch()
     }
 
-    // Deletes clips, and offers to undo it. Deletions made while the bar is still up add to it.
-    val deleteClipsWithUndo: (List<ClipboardItem>, suspend () -> Unit) -> Unit = { items, delete ->
-        if (items.isNotEmpty()) {
-            clipboardUndo = clipboardUndo?.plus(items) ?: ClipboardUndo(items)
-            CoroutineScope(Dispatchers.IO).launch { delete() }
+    LaunchedEffect(clipboardUndo) {
+        val undo = clipboardUndo ?: return@LaunchedEffect
+        delay(undo.remainingMillis())
+        if (clipboardUndo?.token == undo.token) clipboardUndo = null
+    }
+
+    val deleteClipsWithUndo: (suspend () -> List<ClipboardItem>) -> Unit = { delete ->
+        clipboardScope.launch {
+            clipboardDeletion.withLock {
+                val deleted = delete()
+                if (deleted.isNotEmpty() && (mode == KeyboardMode.CLIPBOARD || search.target == KeyboardSearchTarget.CLIPBOARD)) {
+                    clipboardUndo = clipboardUndo?.plus(deleted) ?: ClipboardUndo(deleted)
+                }
+            }
         }
     }
-    val undoClipDeletion: (ClipboardUndo) -> Unit = { undo ->
-        clipboardUndo = null
-        CoroutineScope(Dispatchers.IO).launch { clipboardRepository.restoreItems(undo.items) }
+    val deleteClip: (ClipboardItem) -> Unit = { item -> deleteClipsWithUndo { clipboardRepository.deleteItem(item) } }
+    val toggleClipPin: (ClipboardItem) -> Unit = { item ->
+        clipboardScope.launch { clipboardRepository.togglePin(item) }
     }
-    // Only the bar's own deletion ends it, not an older one still animating out
-    val endClipUndo: (ClipboardUndo) -> Unit = { undo ->
-        if (clipboardUndo?.token == undo.token) clipboardUndo = null
+    val pasteClip: (ClipboardItem) -> Unit = { item ->
+        if (ctx.pasteClipboardEntry(item.text)) {
+            clipboardScope.launch { clipboardRepository.updateTimestampToNow(item) }
+        }
+    }
+    val clipboardUndoBar: @Composable () -> Unit = {
+        ClipboardUndoBar(
+            undo = clipboardUndo,
+            onUndo = { undo ->
+                clipboardScope.launch {
+                    clipboardDeletion.withLock {
+                        if (clipboardUndo?.token == undo.token && undo.remainingMillis() > 0) {
+                            clipboardUndo = null
+                            clipboardRepository.restoreItems(undo.items)
+                        }
+                    }
+                }
+            },
+        )
     }
 
     val keyboard =
@@ -899,22 +928,12 @@ fun KeyboardScreen(
                 }
             }
         } else if (mode == KeyboardMode.CLIPBOARD) {
-            // Clipboard history view
-            val scope = CoroutineScope(Dispatchers.IO)
-            val clipboardHistoryEnabled =
-                (settings?.clipboardHistoryEnabled ?: DEFAULT_CLIPBOARD_HISTORY_ENABLED).toBool()
-
             // Leave space to read the clip even with a short custom key height.
             val rowCount = keyboardDefinition.modes.main.arr.size
             val keyboardHeight = (effectiveKeyHeight * rowCount).dp.coerceAtLeast(192.dp)
 
-            // Perform auto-cleanup when entering clipboard view, and clear all if disabled
-            LaunchedEffect(Unit) {
-                if (clipboardHistoryEnabled) {
-                    clipboardRepository.clearExpired()
-                } else {
-                    clipboardRepository.clearAll()
-                }
+            LaunchedEffect(settings?.clipboardHistoryEnabled) {
+                if (settings != null) clipboardRepository.cleanUpHistory()
             }
 
             Box(
@@ -957,33 +976,14 @@ fun KeyboardScreen(
                         clipboardItems = clipboardItems,
                         isEnabled = clipboardHistoryEnabled,
                         onItemClick = { item ->
-                            // Paste and return to keyboard. The pasted clip becomes the most recent.
-                            ctx.currentInputConnection.commitText(item.text, 1)
-                            scope.launch { clipboardRepository.updateTimestampToNow(item) }
+                            pasteClip(item)
                             mode = KeyboardMode.MAIN
                         },
-                        onItemPaste = { item ->
-                            // Paste WITHOUT returning to keyboard
-                            ctx.currentInputConnection.commitText(item.text, 1)
-                            scope.launch { clipboardRepository.updateTimestampToNow(item) }
-                        },
-                        onItemDelete = { item ->
-                            deleteClipsWithUndo(listOf(item)) { clipboardRepository.deleteItem(item) }
-                        },
-                        onItemTogglePin = { item ->
-                            scope.launch {
-                                clipboardRepository.togglePin(item)
-                            }
-                        },
-                        onBack = {
-                            mode = KeyboardMode.MAIN
-                        },
-                        onClearAll = {
-                            // Clear all keeps the pinned clips
-                            deleteClipsWithUndo(clipboardItems.filter { !it.isPinned }) {
-                                clipboardRepository.clearUnpinned()
-                            }
-                        },
+                        onItemPaste = pasteClip,
+                        onItemDelete = deleteClip,
+                        onItemTogglePin = toggleClipPin,
+                        onBack = { mode = KeyboardMode.MAIN },
+                        onClearAll = { deleteClipsWithUndo(clipboardRepository::clearUnpinned) },
                         onGoToClipboardSettings = onGoToClipboardSettings,
                         onSearch = {
                             // Typed with the layout's letter keys
@@ -994,13 +994,7 @@ fun KeyboardScreen(
                         keyPadding = keyPadding,
                         cornerRadius = cornerRadius,
                         vibrateOnTap = vibrateOnTap,
-                    )
-                    ClipboardUndoBar(
-                        undo = clipboardUndo,
-                        onUndo = undoClipDeletion,
-                        onTimeout = endClipUndo,
-                        keyPadding = keyPadding,
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        undoBar = clipboardUndoBar,
                     )
                 }
             }
@@ -1425,48 +1419,26 @@ fun KeyboardScreen(
                 }
             } else if (search.target == KeyboardSearchTarget.CLIPBOARD) {
                 // The clipboard history's search, typed with the layout's keys below it
-                val scope = CoroutineScope(Dispatchers.IO)
                 Column {
-                    Box {
-                        ClipboardSearch(
-                            state = search,
-                            clipboardItems = clipboardItems,
-                            height = searchResultsHeight,
-                            keyPadding = keyPadding,
-                            cornerRadius = cornerRadius,
-                            vibrateOnTap = vibrateOnTap,
-                            onItemClick = { item ->
-                                // Paste and return to the keyboard, like the clipboard history. Stop
-                                // typing into the search first, so the text goes to the app.
-                                search.target = null
-                                ctx.setInputRedirect(null)
-                                ctx.ignoreNextCursorMove()
-                                ctx.appInputConnection.commitText(item.text, 1)
-                                scope.launch { clipboardRepository.updateTimestampToNow(item) }
-                            },
-                            onItemPaste = { item ->
-                                // Paste without closing the search
-                                ctx.ignoreNextCursorMove()
-                                ctx.appInputConnection.commitText(item.text, 1)
-                                scope.launch { clipboardRepository.updateTimestampToNow(item) }
-                            },
-                            onItemDelete = { item ->
-                                deleteClipsWithUndo(listOf(item)) { clipboardRepository.deleteItem(item) }
-                            },
-                            onItemTogglePin = { item ->
-                                scope.launch { clipboardRepository.togglePin(item) }
-                            },
-                            onEnter = returnFromSearch,
-                            onClose = closeSearch,
-                        )
-                        ClipboardUndoBar(
-                            undo = clipboardUndo,
-                            onUndo = undoClipDeletion,
-                            onTimeout = endClipUndo,
-                            keyPadding = keyPadding,
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
-                    }
+                    ClipboardSearch(
+                        state = search,
+                        clipboardItems = clipboardItems,
+                        height = searchResultsHeight,
+                        keyPadding = keyPadding,
+                        cornerRadius = cornerRadius,
+                        vibrateOnTap = vibrateOnTap,
+                        onItemClick = { item ->
+                            pasteClip(item)
+                            closeSearch()
+                            ctx.setInputRedirect(null)
+                        },
+                        onItemPaste = pasteClip,
+                        onItemDelete = deleteClip,
+                        onItemTogglePin = toggleClipPin,
+                        onEnter = returnFromSearch,
+                        onClose = closeSearch,
+                        undoBar = clipboardUndoBar,
+                    )
                     Box { drawKeyboards() }
                 }
             } else {

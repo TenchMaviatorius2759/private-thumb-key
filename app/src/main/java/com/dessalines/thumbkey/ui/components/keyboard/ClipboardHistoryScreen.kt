@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -45,6 +47,7 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dessalines.thumbkey.R
@@ -82,11 +86,13 @@ fun ClipboardHistoryScreen(
     cornerRadius: Float,
     vibrateOnTap: Boolean,
     modifier: Modifier = Modifier,
+    undoBar: @Composable () -> Unit = {},
 ) {
     val shownItems = remember(clipboardItems, query) { searchClipboardItems(clipboardItems, query) }
     val (pinnedItems, unpinnedItems) = remember(shownItems) { shownItems.partition { it.isPinned } }
     var previewId by remember(query, isEnabled) { mutableStateOf<Int?>(null) }
     val preview = shownItems.firstOrNull { it.id == previewId }
+    LaunchedEffect(preview) { if (preview == null) previewId = null }
     val dismissPreview = { previewId = null }
 
     Column(
@@ -97,9 +103,9 @@ fun ClipboardHistoryScreen(
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .padding(horizontal = keyPadding.dp),
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
             // Reserve room for the carousel even when the floating keyboard is narrow.
-            val actionSize = ((maxWidth - 12.dp).coerceAtLeast(0.dp) / 4).coerceAtMost(48.dp)
+            val actionSize = ((maxWidth - 12.dp).coerceAtLeast(0.dp) / 4).coerceAtMost(44.dp)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -170,49 +176,43 @@ fun ClipboardHistoryScreen(
             )
         }
 
-        when {
-            !isEnabled -> {
-                ClipboardDisabledView(onGoToClipboardSettings, cornerRadius)
-            }
-
-            clipboardItems.isEmpty() -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(R.string.clipboard_empty),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        ClipboardPreviewLayout(
+            item = preview,
+            onDismiss = dismissPreview,
+            onPaste = onItemPaste,
+            onDelete = onItemDelete,
+            onTogglePin = onItemTogglePin,
+            modifier = Modifier.weight(1f),
+            undoBar = undoBar,
+        ) {
+            when {
+                !isEnabled -> {
+                    ClipboardDisabledView(onGoToClipboardSettings, cornerRadius)
                 }
-            }
 
-            shownItems.isEmpty() -> {
-                NoMatches(stringResource(R.string.clipboard_search_no_matches))
-            }
-
-            else -> {
-                ClipboardPreviewLayout(
-                    item = preview,
-                    onDismiss = dismissPreview,
-                    onPaste = onItemPaste,
-                    onDelete = onItemDelete,
-                    onTogglePin = onItemTogglePin,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        userScrollEnabled = preview == null,
-                    ) {
-                        items(unpinnedItems, key = { it.id }) { item ->
-                            ClipboardItemRow(
-                                item = item,
-                                onClick = { onItemClick(item) },
-                                onPreview = { previewId = item.id },
-                                cornerRadius = cornerRadius,
-                                vibrateOnTap = vibrateOnTap,
-                            )
-                        }
+                clipboardItems.isEmpty() -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(R.string.clipboard_empty),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
+                }
+
+                shownItems.isEmpty() -> {
+                    NoMatches(stringResource(R.string.clipboard_search_no_matches))
+                }
+
+                else -> {
+                    ClipboardItemsList(
+                        clips = unpinnedItems,
+                        onItemClick = onItemClick,
+                        onItemPreview = { previewId = it.id },
+                        cornerRadius = cornerRadius,
+                        vibrateOnTap = vibrateOnTap,
+                        scrollEnabled = preview == null,
+                    )
                 }
             }
         }
@@ -339,37 +339,73 @@ private fun ClipboardPin() {
 @Composable
 private fun ClipboardMetadata(
     item: ClipboardItem,
-    horizontalAlignment: Alignment.Horizontal,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
 ) {
-    Column(horizontalAlignment = horizontalAlignment) {
-        Text(
-            text = formatTimestamp(item.timestamp),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+    val labels =
+        listOf(
+            formatTimestamp(item.timestamp),
+            stringResource(R.string.clipboard_characters, item.text.length),
         )
-        Text(
-            text = stringResource(R.string.clipboard_characters, item.text.length),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Column(modifier = modifier, horizontalAlignment = if (compact) Alignment.End else Alignment.Start) {
+        for (label in labels) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = if (compact) TextAlign.End else TextAlign.Start,
+                maxLines = if (compact) 1 else Int.MAX_VALUE,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
 @Composable
-internal fun ClipboardItemRow(
+internal fun ClipboardItemsList(
+    clips: List<ClipboardItem>,
+    onItemClick: (ClipboardItem) -> Unit,
+    onItemPreview: (ClipboardItem) -> Unit,
+    cornerRadius: Float,
+    vibrateOnTap: Boolean,
+    scrollEnabled: Boolean,
+    listState: LazyListState = rememberLazyListState(),
+) {
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        userScrollEnabled = scrollEnabled,
+    ) {
+        items(clips, key = { it.id }) { item ->
+            ClipboardItemRow(
+                item = item,
+                onClick = { onItemClick(item) },
+                onPreview = { onItemPreview(item) },
+                cornerRadius = cornerRadius,
+                vibrateOnTap = vibrateOnTap,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ClipboardItemRow(
     item: ClipboardItem,
     onClick: () -> Unit,
     onPreview: () -> Unit,
     cornerRadius: Float,
     vibrateOnTap: Boolean,
 ) {
-    Row(
+    val colors = MaterialTheme.colorScheme
+    BoxWithConstraints(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(cornerRadius.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .background(colors.surfaceContainer)
                 .combinedClickable(
                     onClickLabel = stringResource(R.string.clipboard_paste),
                     onLongClickLabel = stringResource(R.string.clipboard_preview),
@@ -377,18 +413,25 @@ internal fun ClipboardItemRow(
                     onLongClick = onPreview,
                     hapticFeedbackEnabled = vibrateOnTap,
                 ).padding(horizontal = 10.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        if (item.isPinned) ClipboardPin()
-        Text(
-            text = item.singleLinePreview(),
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.MiddleEllipsis,
-            modifier = Modifier.weight(1f),
-        )
-        ClipboardMetadata(item, Alignment.End)
+        val metadataWidth = maxWidth * 0.42f
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (item.isPinned) ClipboardPin()
+            Text(
+                text = item.singleLinePreview(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis,
+                modifier = Modifier.weight(1f),
+            )
+            ClipboardMetadata(item, compact = true, modifier = Modifier.widthIn(max = metadataWidth))
+        }
     }
 }
 
@@ -400,6 +443,7 @@ internal fun ClipboardPreviewLayout(
     onDelete: (ClipboardItem) -> Unit,
     onTogglePin: (ClipboardItem) -> Unit,
     modifier: Modifier = Modifier,
+    undoBar: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -409,7 +453,10 @@ internal fun ClipboardPreviewLayout(
             } else {
                 Modifier.blur(4.dp).clearAndSetSemantics {}
             }
-        Box(modifier = Modifier.matchParentSize().then(backdrop)) { content() }
+        Column(modifier = Modifier.matchParentSize().then(backdrop)) {
+            Box(modifier = Modifier.weight(1f)) { content() }
+            if (item == null) undoBar()
+        }
 
         if (item != null) {
             Box(
@@ -459,6 +506,7 @@ private fun ClipboardPreviewCard(
                 .padding(4.dp)
                 .semantics { paneTitle = title },
         color = colors.surfaceContainerHigh,
+        contentColor = colors.onSurface,
         shape = RoundedCornerShape(20.dp),
         border = BorderStroke(1.dp, colors.primary),
         shadowElevation = 4.dp,
@@ -489,8 +537,8 @@ private fun ClipboardPreviewCard(
                         .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(text = item.text, style = MaterialTheme.typography.bodyLarge)
-                ClipboardMetadata(item, Alignment.Start)
+                Text(text = item.text, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+                ClipboardMetadata(item, compact = false)
             }
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),

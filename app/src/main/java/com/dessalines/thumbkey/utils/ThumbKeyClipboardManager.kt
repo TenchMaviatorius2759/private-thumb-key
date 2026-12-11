@@ -8,6 +8,7 @@ import com.dessalines.thumbkey.db.ClipboardRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 private const val LEGACY_EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
@@ -20,16 +21,9 @@ class ThumbKeyClipboardManager(
         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var isListening = false
-    private var lastClipText: String? = null
-
-// Used to manage data with a non-text MEME type, when private clipboard is enabled
-// When copying data with a MIME type different than a text, e.g. a picture, it is not added to the history, as it’s not a text. With standard paste it’s not an issue as the paste will still paste it.
-// However if we paste from the internal clipboard, it will paste the latest string in the history, and not the picture that was only in the system clipboard.
-    private var wasLastCopyOperationDoneViaSystem: Boolean = true
+    private var privateClip: String? = null
 
     private fun addToClipboardRepo(text: String) {
-        if (text.isBlank() || text == lastClipText) return@addToClipboardRepo
-        lastClipText = text
         scope.launch {
             clipboardRepository.addItem(text)
         }
@@ -48,16 +42,16 @@ class ThumbKeyClipboardManager(
 
     private val clipboardListener =
         ClipboardManager.OnPrimaryClipChangedListener {
+            // A system change, including clearing it, ends the private paste path.
+            forgetPrivateClip()
             val clip = systemClipboardManager.primaryClip
             if (clip == null || clip.itemCount == 0) return@OnPrimaryClipChangedListener
             if (isSensitiveClip(clip.description) && !PlusSettings.saveSensitiveClips(context)) {
-                // Not kept, but it's still the latest clip: Paste takes it from the system clipboard
-                wasLastCopyOperationDoneViaSystem = true
                 return@OnPrimaryClipChangedListener
             }
-            val text = clip.getItemAt(0).coerceToText(context).toString()
-            addToClipboardRepo(text)
-            wasLastCopyOperationDoneViaSystem = true
+            // Keep explicit text only. Coercion can open another app's content URI.
+            val text = clip.getItemAt(0).text ?: return@OnPrimaryClipChangedListener
+            if (text.isNotBlank()) addToClipboardRepo(text.toString())
         }
 
     fun startListening() {
@@ -67,25 +61,33 @@ class ThumbKeyClipboardManager(
         }
     }
 
-    fun stopListening() {
+    fun close() {
         if (isListening) {
             systemClipboardManager.removePrimaryClipChangedListener(clipboardListener)
             isListening = false
         }
+        forgetPrivateClip()
+        scope.cancel()
     }
 
-    fun clearExpired() {
+    fun cleanUpHistory() {
         scope.launch {
-            clipboardRepository.clearExpired()
+            clipboardRepository.cleanUpHistory()
         }
     }
 
-    fun addPrivateClip(text: String) {
-        addToClipboardRepo(text)
-        wasLastCopyOperationDoneViaSystem = false
+    fun addPrivateClip(
+        text: String,
+        sensitive: Boolean,
+    ) {
+        if (text.isEmpty()) return
+        privateClip = text
+        if (!sensitive || PlusSettings.saveSensitiveClips(context)) addToClipboardRepo(text)
     }
 
-    fun wasLastCopyOperationDoneViaSystem(): Boolean = wasLastCopyOperationDoneViaSystem
+    fun forgetPrivateClip() {
+        privateClip = null
+    }
 
-    fun getLastClip(): String? = lastClipText
+    fun getLastClip(): String? = privateClip
 }

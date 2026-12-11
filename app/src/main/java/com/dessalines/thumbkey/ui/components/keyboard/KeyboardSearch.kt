@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -426,6 +425,7 @@ fun ClipboardSearch(
     onItemTogglePin: (ClipboardItem) -> Unit,
     onEnter: () -> Unit,
     onClose: () -> Unit,
+    undoBar: @Composable () -> Unit = {},
 ) {
     val field = rememberRedirectedField(state, onEnter)
     val results =
@@ -437,6 +437,7 @@ fun ClipboardSearch(
     LaunchedEffect(state.query) { listState.scrollToItem(0) }
     var previewId by remember(state.query) { mutableStateOf<Int?>(null) }
     val preview = results.firstOrNull { it.id == previewId }
+    LaunchedEffect(preview) { if (preview == null) previewId = null }
     val dismissPreview = { previewId = null }
 
     Column(
@@ -445,36 +446,28 @@ fun ClipboardSearch(
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        val resultsHeight = if (preview == null) height else height.coerceAtLeast(144.dp)
-        Box(modifier = Modifier.height(resultsHeight)) {
+        val resultsHeight = height.coerceAtLeast(if (preview == null) 104.dp else 144.dp)
+        ClipboardPreviewLayout(
+            item = preview,
+            onDismiss = dismissPreview,
+            onPaste = onItemPaste,
+            onDelete = onItemDelete,
+            onTogglePin = onItemTogglePin,
+            modifier = Modifier.height(resultsHeight).padding(horizontal = keyPadding.dp),
+            undoBar = undoBar,
+        ) {
             if (results.isEmpty()) {
                 NoMatches(stringResource(R.string.clipboard_search_no_matches))
             } else {
-                ClipboardPreviewLayout(
-                    item = preview,
-                    onDismiss = dismissPreview,
-                    onPaste = onItemPaste,
-                    onDelete = onItemDelete,
-                    onTogglePin = onItemTogglePin,
-                    modifier = Modifier.padding(horizontal = keyPadding.dp),
-                ) {
-                    LazyColumn(
-                        state = listState,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        contentPadding = PaddingValues(vertical = 4.dp),
-                        userScrollEnabled = preview == null,
-                    ) {
-                        items(results, key = { it.id }) { item ->
-                            ClipboardItemRow(
-                                item = item,
-                                onClick = { onItemClick(item) },
-                                onPreview = { previewId = item.id },
-                                cornerRadius = cornerRadius,
-                                vibrateOnTap = vibrateOnTap,
-                            )
-                        }
-                    }
-                }
+                ClipboardItemsList(
+                    clips = results,
+                    onItemClick = onItemClick,
+                    onItemPreview = { previewId = it.id },
+                    cornerRadius = cornerRadius,
+                    vibrateOnTap = vibrateOnTap,
+                    scrollEnabled = preview == null,
+                    listState = listState,
+                )
             }
         }
         SearchBar(

@@ -59,6 +59,8 @@ data class ClipboardUndo(
     val items: List<ClipboardItem>,
     val token: Long = System.nanoTime(),
 ) {
+    fun remainingMillis(): Long = (CLIPBOARD_UNDO_TIMEOUT_MILLIS - (System.nanoTime() - token) / 1_000_000).coerceAtLeast(0)
+
     /**
      * Adds clips deleted while this one's bar is still up, so Undo puts back all of them.
      */
@@ -77,14 +79,11 @@ data class ClipboardUndo(
 fun ClipboardUndoBar(
     undo: ClipboardUndo?,
     onUndo: (ClipboardUndo) -> Unit,
-    onTimeout: (ClipboardUndo) -> Unit,
-    keyPadding: Int,
     modifier: Modifier = Modifier,
 ) {
-    // Keeps the last deletion to show while the bar animates out. Not state: it only
-    // changes along with `undo`, which already recomposes this.
-    val last = remember { LastUndo() }
-    if (undo != null) last.value = undo
+    // The exit animation only needs the count, not the deleted clipboard text.
+    val last = remember { LastUndoCount() }
+    if (undo != null) last.value = undo.items.size
 
     AnimatedVisibility(
         visible = undo != null,
@@ -92,19 +91,18 @@ fun ClipboardUndoBar(
         enter = slideInVertically { it } + fadeIn(),
         exit = slideOutVertically { it } + fadeOut(),
     ) {
-        val current = last.value ?: return@AnimatedVisibility
-        val remaining = remember { Animatable(1f) }
+        val remaining = remember { Animatable(0f) }
 
-        LaunchedEffect(current.token) {
-            remaining.snapTo(1f)
+        LaunchedEffect(undo?.token) {
+            val duration = undo?.remainingMillis() ?: 0L
+            remaining.snapTo(duration.toFloat() / CLIPBOARD_UNDO_TIMEOUT_MILLIS)
             remaining.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(CLIPBOARD_UNDO_TIMEOUT_MILLIS, easing = LinearEasing),
+                animationSpec = tween(duration.toInt(), easing = LinearEasing),
             )
-            onTimeout(current)
         }
 
-        val count = current.items.size
+        val count = last.value
         val message =
             if (count == 1) {
                 stringResource(R.string.clipboard_item_deleted)
@@ -124,7 +122,7 @@ fun ClipboardUndoBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(keyPadding.dp + 4.dp)
+                    .padding(4.dp)
                     .clip(RoundedCornerShape(12.dp)),
             color = background,
             contentColor = content,
@@ -149,7 +147,7 @@ fun ClipboardUndoBar(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { onUndo(current) }) {
+                TextButton(onClick = { undo?.let(onUndo) }, enabled = undo != null) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.Undo,
                         contentDescription = null,
@@ -202,6 +200,6 @@ private fun UndoCountdown(
     }
 }
 
-private class LastUndo {
-    var value: ClipboardUndo? = null
+private class LastUndoCount {
+    var value: Int = 0
 }

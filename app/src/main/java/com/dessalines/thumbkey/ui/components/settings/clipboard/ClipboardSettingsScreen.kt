@@ -32,7 +32,6 @@ import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,7 +54,6 @@ import com.dessalines.thumbkey.utils.SimpleTopAppBar
 import com.dessalines.thumbkey.utils.TAG
 import com.dessalines.thumbkey.utils.toBool
 import com.dessalines.thumbkey.utils.toInt
-import kotlinx.coroutines.launch
 import me.zhanghai.compose.preference.ProvidePreferenceTheme
 import me.zhanghai.compose.preference.SliderPreference
 import me.zhanghai.compose.preference.SwitchPreference
@@ -94,8 +92,6 @@ fun ClipboardSettingsScreen(
     Log.d(TAG, "Got to clipboard settings activity")
 
     val settings by appSettingsViewModel.appSettings.observeAsState()
-    val scope = rememberCoroutineScope()
-
     var clipboardHistoryEnabledState =
         (settings?.clipboardHistoryEnabled ?: DEFAULT_CLIPBOARD_HISTORY_ENABLED).toBool()
     var clipboardAutoCleanupEnabledState =
@@ -130,10 +126,8 @@ fun ClipboardSettingsScreen(
                 clipboardMaxSize = clipboardMaxSizeState.toInt(),
                 usePrivateClipboard = usePrivateClipboardState.toInt(),
             ),
-        )
-        // Enforce size limit after updating settings
-        scope.launch {
-            clipboardRepository?.enforceSizeLimit()
+        ) {
+            clipboardRepository?.cleanUpHistory()
         }
     }
 

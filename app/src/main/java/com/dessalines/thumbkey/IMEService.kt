@@ -41,6 +41,7 @@ import com.dessalines.thumbkey.db.DEFAULT_SHOW_ON_SCREEN_KEYBOARD
 import com.dessalines.thumbkey.db.DEFAULT_SWITCH_IME_MODE
 import com.dessalines.thumbkey.db.DEFAULT_USE_PRIVATE_CLIPBOARD
 import com.dessalines.thumbkey.ui.components.keyboard.KeyboardSearchState
+import com.dessalines.thumbkey.ui.components.keyboard.KeyboardSearchTarget
 import com.dessalines.thumbkey.ui.components.keyboard.SketchState
 import com.dessalines.thumbkey.utils.ImeSwitchMode
 import com.dessalines.thumbkey.utils.KeyboardDefinition
@@ -48,6 +49,7 @@ import com.dessalines.thumbkey.utils.KeyboardLayout
 import com.dessalines.thumbkey.utils.KeyboardPosition
 import com.dessalines.thumbkey.utils.TAG
 import com.dessalines.thumbkey.utils.ThumbKeyClipboardManager
+import com.dessalines.thumbkey.utils.isPasswordField
 import com.dessalines.thumbkey.utils.resolveKeyboardDefinition
 import com.dessalines.thumbkey.utils.toBool
 
@@ -100,8 +102,13 @@ class IMEService :
     /** The app's text field, even while the keys type into the keyboard's own field. */
     val appInputConnection: InputConnection get() = super.getCurrentInputConnection()
 
-    // The emoji, clipboard and sketch mode searches' queries, kept while the keyboard is closed
-    // and opened again
+    fun pasteClipboardEntry(text: String): Boolean {
+        val connection = super.getCurrentInputConnection() ?: return false
+        if (inputRedirect != null) ignoreNextCursorMove()
+        return connection.commitText(text, 1)
+    }
+
+    // The search queries for emoji, clipboard history and sketch mode.
     val searchState = KeyboardSearchState()
 
     // Sketch mode's drawing, kept while the keyboard is closed and opened again
@@ -256,6 +263,7 @@ class IMEService :
         // keep its drawing
         sketchState.list = null
         searchState.target = null
+        searchState.clearQuery(KeyboardSearchTarget.CLIPBOARD)
         val app = application as ThumbkeyApplication
         isFloatingMode =
             isFloatingPosition(
@@ -289,6 +297,7 @@ class IMEService :
                     ?.position,
             )
         app.appSettingsRepository.appSettings.observe(this) { settings ->
+            if (settings?.clipboardHistoryEnabled?.toBool() == false) clipboardManager?.forgetPrivateClip()
             val nextFloating = isFloatingPosition(settings?.position)
             if (nextFloating != isFloatingMode) {
                 isFloatingMode = nextFloating
@@ -307,7 +316,7 @@ class IMEService :
         // Initialize clipboard manager
         clipboardManager = ThumbKeyClipboardManager(this, app.clipboardRepository)
         clipboardManager?.startListening()
-        clipboardManager?.clearExpired()
+        clipboardManager?.cleanUpHistory()
     }
 
     override fun onConfigureWindow(
@@ -361,7 +370,7 @@ class IMEService :
     }
 
     override fun onDestroy() {
-        clipboardManager?.stopListening()
+        clipboardManager?.close()
         clipboardManager = null
         super.onDestroy()
         handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
@@ -485,6 +494,7 @@ class IMEService :
         // Hiding the keyboard closes any search, so it opens on the keys next time
         setInputRedirect(null)
         searchState.target = null
+        searchState.clearQuery(KeyboardSearchTarget.CLIPBOARD)
         setBackLeavesSearch(false)
     }
 
@@ -515,9 +525,11 @@ class IMEService :
         return ImeSwitchMode.entries[settings?.switchImeMode ?: DEFAULT_SWITCH_IME_MODE]
     }
 
-    fun clipboardAddPrivateClip(text: String): Unit? = clipboardManager?.addPrivateClip(text)
-
-    fun clipboardWasLastCopyDoneViaSystem(): Boolean = clipboardManager?.wasLastCopyOperationDoneViaSystem() ?: true
+    fun clipboardAddPrivateClip(text: String): Unit? {
+        val imeOptions = currentInputEditorInfo?.imeOptions ?: 0
+        val sensitive = isPasswordField(this) || (imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
+        return clipboardManager?.addPrivateClip(text, sensitive)
+    }
 
     fun clipboardGetLastClip(): String? = clipboardManager?.getLastClip()
 }
