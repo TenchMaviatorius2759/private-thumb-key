@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -50,8 +51,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -67,11 +71,13 @@ import com.dessalines.thumbkey.utils.KeyboardFieldConnection
 
 /**
  * Clipboard history. Pinned clips scroll on the left of the top row; Search, delete-all
- * (unpinned only) and Back stay on the right. A long press opens the full text with the
- * same icon chips on the sheet's right edge.
+ * (unpinned only) and Back stay on the right, in one theme palette. A long press blurs that
+ * background and opens the full text. Holding a pin blurs the same background, including the
+ * pin row. The selected pin uses a theme accent the other pins do not.
  *
- * While [searchField] is set, the layout's keys type the query into the pill under that row.
- * The pill is the only search chrome: it replaces the old bar of back, field and back again.
+ * While a query is open, matches are one list above the field. A pinned match is a chip in
+ * that list, with a pin icon and the accent. The field is the bottom row, just above the
+ * keys, with a round Back on its right.
  */
 @Composable
 fun ClipboardHistoryScreen(
@@ -91,6 +97,8 @@ fun ClipboardHistoryScreen(
     keyPadding: Int,
     cornerRadius: Float,
     vibrateOnTap: Boolean,
+    selectedPinId: Int? = null,
+    onSelectPin: (Int) -> Unit = {},
     overlay: Boolean = false,
     modifier: Modifier = Modifier,
     undoBar: @Composable () -> Unit = {},
@@ -104,8 +112,9 @@ fun ClipboardHistoryScreen(
     }
     val dismissPreview = { previewId = null }
     val typing = searchField != null
-    val showQuery = typing || query.isNotEmpty()
+    val searching = typing || query.isNotEmpty()
     val scheme = MaterialTheme.colorScheme
+    val palette = scheme.clipboardPalette()
     val panel = scheme.panel()
     val muted = scheme.readableOn(panel, scheme.onSurfaceVariant, minimum = 3.0)
     val rowShape = RoundedCornerShape(cornerRadius.coerceAtLeast(12f).dp)
@@ -118,8 +127,12 @@ fun ClipboardHistoryScreen(
         } else {
             ClipboardMetrics.SearchMinHeight
         }
+    val openPreview = { item: ClipboardItem ->
+        if (item.isPinned) onSelectPin(item.id)
+        previewId = item.id
+    }
 
-    Column(
+    Box(
         modifier =
             modifier
                 .fillMaxWidth()
@@ -130,98 +143,134 @@ fun ClipboardHistoryScreen(
                         Modifier.fillMaxSize()
                     },
                 ).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .background(panel)
-                .padding(horizontal = inset, vertical = ClipboardMetrics.Gap),
-        verticalArrangement = Arrangement.spacedBy(ClipboardMetrics.Gap),
+                .background(panel),
     ) {
-        ClipboardTopRow(
-            pinned = if (isEnabled) pinned else emptyList(),
-            searchEnabled = isEnabled && (clipboardItems.isNotEmpty() || showQuery),
-            searchActive = showQuery,
-            clearEnabled = isEnabled && clipboardItems.any { !it.isPinned },
-            vibrateOnTap = vibrateOnTap,
-            onSearch = {
-                dismissPreview()
-                onSearch()
-            },
-            onClearAll = {
-                if (preview?.isPinned != true) dismissPreview()
-                onClearAll()
-            },
-            onBack = if (preview == null) onBack else dismissPreview,
-            onPinnedClick = onItemClick,
-            onPinnedPreview = { previewId = it.id },
-        )
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (preview != null) {
+                            Modifier.blur(ClipboardMetrics.Blur).clearAndSetSemantics {}
+                        } else {
+                            Modifier
+                        },
+                    ).padding(horizontal = inset, vertical = ClipboardMetrics.Gap),
+            verticalArrangement = Arrangement.spacedBy(ClipboardMetrics.Gap),
+        ) {
+            if (!searching) {
+                ClipboardTopRow(
+                    pinned = if (isEnabled) pinned else emptyList(),
+                    selectedPinId = selectedPinId,
+                    palette = palette,
+                    searchEnabled = isEnabled && clipboardItems.isNotEmpty(),
+                    clearEnabled = isEnabled && clipboardItems.any { !it.isPinned },
+                    vibrateOnTap = vibrateOnTap,
+                    onSearch = {
+                        dismissPreview()
+                        onSearch()
+                    },
+                    onClearAll = {
+                        if (preview?.isPinned != true) dismissPreview()
+                        onClearAll()
+                    },
+                    onBack = onBack,
+                    onPinnedClick = onItemClick,
+                    onPinnedPreview = openPreview,
+                    onSelectPin = onSelectPin,
+                )
+            }
 
-        if (showQuery) {
-            ClipboardQueryPill(
-                query = query,
-                typing = typing,
-                selection = searchField?.selection,
-                vibrateOnTap = vibrateOnTap,
-                onClear = { searchField?.clear() ?: onClearQuery() },
-                onEdit = {
-                    dismissPreview()
-                    onSearch()
-                },
-            )
-        }
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    !isEnabled -> {
+                        ClipboardDisabledView(onGoToClipboardSettings, muted, palette)
+                    }
 
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            Column(modifier = Modifier.fillMaxSize().then(if (preview != null) Modifier.clearAndSetSemantics {} else Modifier)) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    when {
-                        !isEnabled -> {
-                            ClipboardDisabledView(onGoToClipboardSettings, muted)
-                        }
+                    clipboardItems.isEmpty() -> {
+                        ClipboardMessage(stringResource(R.string.clipboard_empty), muted)
+                    }
 
-                        clipboardItems.isEmpty() -> {
-                            ClipboardMessage(stringResource(R.string.clipboard_empty), muted)
-                        }
+                    shown.isEmpty() -> {
+                        ClipboardMessage(stringResource(R.string.clipboard_search_no_matches), muted)
+                    }
 
-                        shown.isEmpty() -> {
-                            ClipboardMessage(stringResource(R.string.clipboard_search_no_matches), muted)
-                        }
+                    searching -> {
+                        ClipboardMatches(
+                            pinned = pinned,
+                            recent = recent,
+                            selectedPinId = selectedPinId,
+                            palette = palette,
+                            rowShape = rowShape,
+                            vibrateOnTap = vibrateOnTap,
+                            scrollEnabled = preview == null,
+                            onItemClick = onItemClick,
+                            onItemPreview = openPreview,
+                            onSelectPin = onSelectPin,
+                        )
+                    }
 
-                        else -> {
-                            ClipboardItemsList(
-                                clips = recent,
-                                rowShape = rowShape,
-                                vibrateOnTap = vibrateOnTap,
-                                scrollEnabled = preview == null,
-                                onItemClick = onItemClick,
-                                onItemPreview = { previewId = it.id },
-                            )
-                        }
+                    else -> {
+                        ClipboardItemsList(
+                            clips = recent,
+                            rowShape = rowShape,
+                            vibrateOnTap = vibrateOnTap,
+                            scrollEnabled = preview == null,
+                            onItemClick = onItemClick,
+                            onItemPreview = openPreview,
+                        )
                     }
                 }
-                if (preview == null) undoBar()
             }
 
-            if (preview != null) {
-                Box(
-                    modifier =
-                        Modifier
-                            .matchParentSize()
-                            .background(scheme.scrim.copy(alpha = 0.45f))
-                            .clickable(interactionSource = null, indication = null, onClick = dismissPreview),
-                )
-                ClipboardContextSheet(
-                    item = preview,
-                    cornerRadius = cornerRadius,
+            if (preview == null) undoBar()
+
+            if (searching) {
+                ClipboardSearchBar(
+                    query = query,
+                    typing = typing,
+                    selection = searchField?.selection,
+                    palette = palette,
                     vibrateOnTap = vibrateOnTap,
-                    onPaste = {
+                    onClear = { searchField?.clear() ?: onClearQuery() },
+                    onEdit = {
                         dismissPreview()
-                        onItemPaste(preview)
+                        onSearch()
                     },
-                    onTogglePin = { onItemTogglePin(preview) },
-                    onDelete = {
-                        dismissPreview()
-                        onItemDelete(preview)
-                    },
-                    modifier = Modifier.padding(ClipboardMetrics.Gap).fillMaxSize(),
+                    onBack = onBack,
                 )
             }
+        }
+
+        if (preview != null) {
+            Box(
+                modifier =
+                    Modifier
+                        .matchParentSize()
+                        .background(scheme.scrim.copy(alpha = 0.22f))
+                        .clickable(interactionSource = null, indication = null, onClick = dismissPreview),
+            )
+            ClipboardContextSheet(
+                item = preview,
+                cornerRadius = cornerRadius,
+                vibrateOnTap = vibrateOnTap,
+                palette = palette,
+                onPaste = {
+                    dismissPreview()
+                    onItemPaste(preview)
+                },
+                onTogglePin = { onItemTogglePin(preview) },
+                onDelete = {
+                    dismissPreview()
+                    onItemDelete(preview)
+                },
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(ClipboardMetrics.Gap)
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.72f),
+            )
         }
     }
 }
@@ -229,8 +278,9 @@ fun ClipboardHistoryScreen(
 @Composable
 private fun ClipboardTopRow(
     pinned: List<ClipboardItem>,
+    selectedPinId: Int?,
+    palette: ClipboardPalette,
     searchEnabled: Boolean,
-    searchActive: Boolean,
     clearEnabled: Boolean,
     vibrateOnTap: Boolean,
     onSearch: () -> Unit,
@@ -238,50 +288,41 @@ private fun ClipboardTopRow(
     onBack: () -> Unit,
     onPinnedClick: (ClipboardItem) -> Unit,
     onPinnedPreview: (ClipboardItem) -> Unit,
+    onSelectPin: (Int) -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val backdrop = scheme.panel()
-    val searchFill =
-        if (searchActive) {
-            scheme.chipFill(backdrop, listOf(scheme.primary))
-        } else {
-            scheme.chipFill(backdrop, listOf(scheme.secondaryContainer, scheme.secondary))
-        }
-    val searchInk =
-        scheme.readableOn(
-            searchFill,
-            if (searchActive) scheme.onPrimary else scheme.onSecondaryContainer,
-            minimum = 3.0,
-        )
-    val clearFill = scheme.chipFill(backdrop, listOf(scheme.errorContainer, scheme.error))
-    val clearInk = scheme.readableOn(clearFill, scheme.onErrorContainer, minimum = 3.0)
-    val backFill = scheme.chipFill(backdrop, listOf(scheme.primaryContainer, scheme.primary))
-    val backInk = scheme.readableOn(backFill, scheme.onPrimaryContainer, minimum = 3.0)
-
     Row(
         modifier = Modifier.fillMaxWidth().height(ClipboardMetrics.Chip),
         horizontalArrangement = Arrangement.spacedBy(ClipboardMetrics.Gap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LazyRow(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            horizontalArrangement = Arrangement.spacedBy(ClipboardMetrics.Gap),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items(pinned, key = { it.id }) { item ->
-                PinnedClipboardChip(
-                    item = item,
-                    vibrateOnTap = vibrateOnTap,
-                    onClick = { onPinnedClick(item) },
-                    onPreview = { onPinnedPreview(item) },
-                )
+        // The scroller is clipped to its slot, so a pin cannot draw under the action chips.
+        Box(modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+            LazyRow(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(ClipboardMetrics.Gap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items(pinned, key = { it.id }) { item ->
+                    val selected = item.id == selectedPinId
+                    PinnedClipboardChip(
+                        item = item,
+                        fill = if (selected) palette.selected else palette.control,
+                        ink = if (selected) palette.onSelected else palette.onControl,
+                        vibrateOnTap = vibrateOnTap,
+                        onClick = {
+                            onSelectPin(item.id)
+                            onPinnedClick(item)
+                        },
+                        onPreview = { onPinnedPreview(item) },
+                    )
+                }
             }
         }
         ClipboardIconChip(
             icon = Icons.Outlined.Search,
             label = stringResource(R.string.clipboard_search_hint),
-            container = searchFill,
-            ink = searchInk,
+            container = palette.control,
+            ink = palette.onControl,
             enabled = searchEnabled,
             vibrateOnTap = vibrateOnTap,
             onClick = onSearch,
@@ -289,8 +330,8 @@ private fun ClipboardTopRow(
         ClipboardIconChip(
             icon = Icons.Outlined.DeleteSweep,
             label = stringResource(R.string.clipboard_clear_unpinned),
-            container = clearFill,
-            ink = clearInk,
+            container = palette.danger,
+            ink = palette.onDanger,
             enabled = clearEnabled,
             vibrateOnTap = vibrateOnTap,
             onClick = onClearAll,
@@ -298,8 +339,8 @@ private fun ClipboardTopRow(
         ClipboardIconChip(
             icon = Icons.AutoMirrored.Outlined.ArrowBack,
             label = stringResource(R.string.clipboard_back),
-            container = backFill,
-            ink = backInk,
+            container = palette.control,
+            ink = palette.onControl,
             vibrateOnTap = vibrateOnTap,
             onClick = onBack,
         )
@@ -315,8 +356,8 @@ private fun ClipboardIconChip(
     vibrateOnTap: Boolean,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    shape: Shape = RoundedCornerShape(ClipboardMetrics.ChipCorner),
 ) {
-    val shape = RoundedCornerShape(ClipboardMetrics.ChipCorner)
     Box(
         modifier =
             Modifier
@@ -344,13 +385,12 @@ private fun ClipboardIconChip(
 @Composable
 private fun PinnedClipboardChip(
     item: ClipboardItem,
+    fill: Color,
+    ink: Color,
     vibrateOnTap: Boolean,
     onClick: () -> Unit,
     onPreview: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val fill = scheme.chipFill(scheme.panel(), listOf(scheme.primaryContainer, scheme.primary))
-    val ink = scheme.readableOn(fill, scheme.onPrimaryContainer)
     val shape = RoundedCornerShape(ClipboardMetrics.ChipCorner)
     Row(
         modifier =
@@ -388,25 +428,64 @@ private fun PinnedClipboardChip(
 }
 
 @Composable
+private fun ClipboardSearchBar(
+    query: String,
+    typing: Boolean,
+    selection: TextRange?,
+    palette: ClipboardPalette,
+    vibrateOnTap: Boolean,
+    onClear: () -> Unit,
+    onEdit: () -> Unit,
+    onBack: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(ClipboardMetrics.Chip),
+        horizontalArrangement = Arrangement.spacedBy(ClipboardMetrics.Gap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ClipboardQueryPill(
+            query = query,
+            typing = typing,
+            selection = selection,
+            palette = palette,
+            vibrateOnTap = vibrateOnTap,
+            onClear = onClear,
+            onEdit = onEdit,
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+        )
+        ClipboardIconChip(
+            icon = Icons.AutoMirrored.Outlined.ArrowBack,
+            label = stringResource(R.string.clipboard_back),
+            container = palette.control,
+            ink = palette.onControl,
+            vibrateOnTap = vibrateOnTap,
+            onClick = onBack,
+            shape = CircleShape,
+        )
+    }
+}
+
+@Composable
 private fun ClipboardQueryPill(
     query: String,
     typing: Boolean,
     selection: TextRange?,
+    palette: ClipboardPalette,
     vibrateOnTap: Boolean,
     onClear: () -> Unit,
     onEdit: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val surface = scheme.entrySurface()
     val fill = surface.color
     val ink = scheme.readableOn(fill, scheme.onSurface)
     val muted = scheme.readableOn(fill, scheme.onSurfaceVariant, minimum = 3.0)
-    val cursor = scheme.readableOn(fill, scheme.primary, minimum = 3.0)
+    val cursor = scheme.readableOn(fill, palette.selected, minimum = 3.0)
     val shape = RoundedCornerShape(percent = 50)
     Row(
         modifier =
-            Modifier
-                .fillMaxWidth()
+            modifier
                 .height(ClipboardMetrics.Chip)
                 .clip(shape)
                 .background(fill)
@@ -531,6 +610,51 @@ private fun QueryCursor(color: Color) {
 }
 
 @Composable
+private fun ClipboardMatches(
+    pinned: List<ClipboardItem>,
+    recent: List<ClipboardItem>,
+    selectedPinId: Int?,
+    palette: ClipboardPalette,
+    rowShape: RoundedCornerShape,
+    vibrateOnTap: Boolean,
+    scrollEnabled: Boolean,
+    onItemClick: (ClipboardItem) -> Unit,
+    onItemPreview: (ClipboardItem) -> Unit,
+    onSelectPin: (Int) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(ClipboardMetrics.Gap, Alignment.Bottom),
+        userScrollEnabled = scrollEnabled,
+    ) {
+        items(pinned, key = { it.id }) { item ->
+            val selected = item.id == selectedPinId
+            PinnedClipboardChip(
+                item = item,
+                fill = if (selected) palette.selected else palette.accent,
+                ink = if (selected) palette.onSelected else palette.onAccent,
+                vibrateOnTap = vibrateOnTap,
+                onClick = {
+                    onSelectPin(item.id)
+                    onItemClick(item)
+                },
+                onPreview = { onItemPreview(item) },
+            )
+        }
+        items(recent, key = { it.id }) { item ->
+            ClipboardItemRow(
+                item = item,
+                shape = rowShape,
+                vibrateOnTap = vibrateOnTap,
+                onClick = { onItemClick(item) },
+                onPreview = { onItemPreview(item) },
+            )
+        }
+    }
+}
+
+@Composable
 private fun ClipboardItemsList(
     clips: List<ClipboardItem>,
     rowShape: RoundedCornerShape,
@@ -606,6 +730,7 @@ private fun ClipboardContextSheet(
     item: ClipboardItem,
     cornerRadius: Float,
     vibrateOnTap: Boolean,
+    palette: ClipboardPalette,
     onPaste: () -> Unit,
     onTogglePin: () -> Unit,
     onDelete: () -> Unit,
@@ -619,10 +744,7 @@ private fun ClipboardContextSheet(
     val shape = RoundedCornerShape(cornerRadius.coerceAtLeast(16f).dp)
     val title = stringResource(R.string.clipboard_preview)
     val pinLabel = stringResource(if (item.isPinned) R.string.clipboard_unpin else R.string.clipboard_pin)
-    val deleteFill = scheme.chipFill(fill, listOf(scheme.errorContainer, scheme.error))
-    val deleteInk = scheme.readableOn(deleteFill, scheme.onErrorContainer, minimum = 3.0)
-    val actionFill = scheme.chipFill(fill, listOf(scheme.secondaryContainer, scheme.secondary))
-    val actionInk = scheme.readableOn(actionFill, scheme.onSecondaryContainer, minimum = 3.0)
+    val (deleteFill, deleteInk) = scheme.errorChip(fill)
     val actions = @Composable {
         ClipboardIconChip(
             icon = Icons.Outlined.Delete,
@@ -635,16 +757,16 @@ private fun ClipboardContextSheet(
         ClipboardIconChip(
             icon = if (item.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
             label = pinLabel,
-            container = actionFill,
-            ink = actionInk,
+            container = palette.control,
+            ink = palette.onControl,
             vibrateOnTap = vibrateOnTap,
             onClick = onTogglePin,
         )
         ClipboardIconChip(
             icon = Icons.Outlined.ContentPaste,
             label = stringResource(R.string.clipboard_paste),
-            container = actionFill,
-            ink = actionInk,
+            container = palette.control,
+            ink = palette.onControl,
             vibrateOnTap = vibrateOnTap,
             onClick = onPaste,
         )
@@ -741,9 +863,9 @@ private fun ClipboardMessage(
 private fun ClipboardDisabledView(
     onGoToClipboardSettings: () -> Unit,
     muted: Color,
+    palette: ClipboardPalette,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val fill = scheme.chipFill(scheme.panel(), listOf(scheme.primary))
+    val fill = palette.control
     Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -760,7 +882,7 @@ private fun ClipboardDisabledView(
                 colors =
                     ButtonDefaults.buttonColors(
                         containerColor = fill,
-                        contentColor = scheme.readableOn(fill, scheme.onPrimary),
+                        contentColor = palette.onControl,
                     ),
             ) {
                 Text(text = stringResource(R.string.clipboard_go_to_settings))
