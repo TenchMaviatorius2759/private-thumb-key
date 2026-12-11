@@ -265,6 +265,23 @@ fun KeyboardScreen(
             clipboardScope.launch { clipboardRepository.updateTimestampToNow(item) }
         }
     }
+    // Pasting stays in the clipboard. Search was typed on the letter keys, so leave that
+    // overlay for the clipboard section instead of dropping back to the letters.
+    var selectedPinId by remember { mutableStateOf<Int?>(null) }
+    val pasteClipStay: (ClipboardItem) -> Unit = { item ->
+        pasteClip(item)
+        if (item.isPinned) selectedPinId = item.id
+        if (search.target == KeyboardSearchTarget.CLIPBOARD) {
+            search.target = null
+            ctx.setInputRedirect(null)
+            mode = KeyboardMode.CLIPBOARD
+        }
+    }
+    LaunchedEffect(clipboardItems) {
+        if (selectedPinId != null && clipboardItems.none { it.id == selectedPinId && it.isPinned }) {
+            selectedPinId = null
+        }
+    }
     val clipboardUndoBar: @Composable () -> Unit = {
         ClipboardUndoBar(
             undo = clipboardUndo,
@@ -975,11 +992,8 @@ fun KeyboardScreen(
                     ClipboardHistoryScreen(
                         clipboardItems = clipboardItems,
                         isEnabled = clipboardHistoryEnabled,
-                        onItemClick = { item ->
-                            pasteClip(item)
-                            mode = KeyboardMode.MAIN
-                        },
-                        onItemPaste = pasteClip,
+                        onItemClick = pasteClipStay,
+                        onItemPaste = pasteClipStay,
                         onItemDelete = deleteClip,
                         onItemTogglePin = toggleClipPin,
                         onBack = { mode = KeyboardMode.MAIN },
@@ -996,6 +1010,8 @@ fun KeyboardScreen(
                         keyPadding = keyPadding,
                         cornerRadius = cornerRadius,
                         vibrateOnTap = vibrateOnTap,
+                        selectedPinId = selectedPinId,
+                        onSelectPin = { selectedPinId = it },
                         undoBar = clipboardUndoBar,
                     )
                 }
@@ -1428,17 +1444,15 @@ fun KeyboardScreen(
                         keyPadding = keyPadding,
                         cornerRadius = cornerRadius,
                         vibrateOnTap = vibrateOnTap,
-                        onItemClick = { item ->
-                            pasteClip(item)
-                            closeSearch()
-                            ctx.setInputRedirect(null)
-                        },
-                        onItemPaste = pasteClip,
+                        onItemClick = pasteClipStay,
+                        onItemPaste = pasteClipStay,
                         onItemDelete = deleteClip,
                         onItemTogglePin = toggleClipPin,
                         onClearAll = { deleteClipsWithUndo(clipboardRepository::clearUnpinned) },
                         onEnter = returnFromSearch,
                         onClose = closeSearch,
+                        selectedPinId = selectedPinId,
+                        onSelectPin = { selectedPinId = it },
                         undoBar = clipboardUndoBar,
                     )
                     Box { drawKeyboards() }

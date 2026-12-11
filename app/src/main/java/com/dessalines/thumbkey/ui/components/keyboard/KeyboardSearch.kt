@@ -406,8 +406,9 @@ fun searchClipboardItems(
 }
 
 /**
- * Clipboard search above the keys. The same history screen, with the keys typing into its
- * pill. Enter returns to the history, still filtered; Back leaves the search.
+ * Clipboard search above the keys. Matches are one list above the field the keys type into,
+ * and that field sits just above the keys. Enter returns to the history, still filtered;
+ * Back leaves the search.
  */
 @Composable
 fun ClipboardSearch(
@@ -423,6 +424,8 @@ fun ClipboardSearch(
     onClearAll: () -> Unit,
     onEnter: () -> Unit,
     onClose: () -> Unit,
+    selectedPinId: Int? = null,
+    onSelectPin: (Int) -> Unit = {},
     undoBar: @Composable () -> Unit = {},
 ) {
     val field = rememberRedirectedField(state, onEnter)
@@ -443,6 +446,8 @@ fun ClipboardSearch(
         keyPadding = keyPadding,
         cornerRadius = cornerRadius,
         vibrateOnTap = vibrateOnTap,
+        selectedPinId = selectedPinId,
+        onSelectPin = onSelectPin,
         overlay = true,
         undoBar = undoBar,
     )

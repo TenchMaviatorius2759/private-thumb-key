@@ -22,8 +22,11 @@ internal object ClipboardMetrics {
     /** Replaces the keyboard, so it can hold the context sheet. */
     val PanelMinHeight = 288.dp
 
-    /** Sits above the keys while a query is typed. Grows to [PanelMinHeight] for the sheet. */
-    val SearchMinHeight = 216.dp
+    /** Sits above the keys while a query is typed. The field is the bottom row, so matches stay above it. */
+    val SearchMinHeight = 232.dp
+
+    /** Long-press blur. A no-op before Android 12, where the scrim still dims the panel. */
+    val Blur = 16.dp
 }
 
 internal data class TonedSurface(
@@ -111,6 +114,87 @@ internal fun Color.contrastAgainst(other: Color): Double {
     val lighter = max(luminance(), other.luminance()).toDouble()
     val darker = min(luminance(), other.luminance()).toDouble()
     return (lighter + 0.05) / (darker + 0.05)
+}
+
+/**
+ * Fills for the clipboard's icons and pins, all taken from the selected theme.
+ *
+ * [control] is the one fill for search, back, paste, pin and unpin, and for pins that are
+ * not selected. [danger] is the theme error color, the only fill that stays distinct.
+ * [accent] marks a pinned match in search. [selected] is a different theme color, so the
+ * selected pin does not look like the other pins.
+ */
+internal data class ClipboardPalette(
+    val control: Color,
+    val onControl: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val selected: Color,
+    val onSelected: Color,
+    val danger: Color,
+    val onDanger: Color,
+)
+
+internal fun ColorScheme.clipboardPalette(): ClipboardPalette {
+    val backdrop = panel()
+    val entry = entrySurface().color
+    val danger = chipFill(backdrop, listOf(errorContainer, error))
+    val control =
+        firstChip(
+            backdrop,
+            listOf(secondaryContainer, secondary, tertiaryContainer, surfaceVariant, primaryContainer),
+        ) { it.distinctFrom(entry) && it.distinctFrom(danger) }
+            ?: chipFill(backdrop, listOf(secondary, primary))
+    val accent =
+        firstChip(
+            backdrop,
+            listOf(primaryContainer, tertiary, tertiaryContainer, primary, inversePrimary),
+        ) { it.standsApart(control) && it.distinctFrom(danger) }
+            ?: control.mixWith(primary, 0.62f)
+    val selected =
+        firstChip(
+            backdrop,
+            listOf(primary, tertiary, inversePrimary, onSecondary, primaryContainer, tertiaryContainer, inverseSurface),
+        ) { it.standsApart(control) && it.standsApart(accent) && it.distinctFrom(danger) }
+            ?: accent.mixWith(tertiary, 0.7f)
+    return ClipboardPalette(
+        control = control,
+        onControl = readableOn(control, onSecondaryContainer, minimum = 3.0),
+        accent = accent,
+        onAccent = readableOn(accent, onPrimaryContainer, minimum = 3.0),
+        selected = selected,
+        onSelected = readableOn(selected, onPrimary, minimum = 3.0),
+        danger = danger,
+        onDanger = readableOn(danger, onError, minimum = 3.0),
+    )
+}
+
+/**
+ * The theme's error color that still reads on [background]. The panel often wants
+ * [ColorScheme.errorContainer]; a lighter sheet wants [ColorScheme.error] instead.
+ */
+internal fun ColorScheme.errorChip(background: Color): Pair<Color, Color> {
+    val fill =
+        listOf(errorContainer, error).firstOrNull { candidate ->
+            candidate.isSolid() && candidate.contrastAgainst(background) >= 1.6
+        } ?: error
+    return fill to readableOn(fill, onError, minimum = 3.0)
+}
+
+private fun ColorScheme.firstChip(
+    backdrop: Color,
+    preferred: List<Color>,
+    accept: (Color) -> Boolean,
+): Color? =
+    preferred.firstOrNull { candidate ->
+        candidate.isSolid() && candidate.contrastAgainst(backdrop) >= 1.4 && accept(candidate)
+    }
+
+/** Light against dark, or a clear hue shift, so two pins do not read as the same chip. */
+private fun Color.standsApart(other: Color): Boolean {
+    if (!isSolid() || !other.isSolid()) return true
+    val delta = abs(red - other.red) + abs(green - other.green) + abs(blue - other.blue)
+    return abs(luminance() - other.luminance()) >= 0.18f || delta >= 0.35f
 }
 
 private fun Color.mixWith(
