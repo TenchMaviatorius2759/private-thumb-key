@@ -105,7 +105,12 @@ class IMEService :
     fun pasteClipboardEntry(text: String): Boolean {
         val connection = super.getCurrentInputConnection() ?: return false
         if (inputRedirect != null) ignoreNextCursorMove()
-        return connection.commitText(text, 1)
+        // Commit into the field. The text is not written to the clipboard here.
+        // Noted first so a change during commit is not captured as a new copy.
+        clipboardManager?.notePaste(text)
+        val committed = connection.commitText(text, 1)
+        if (committed) clipboardManager?.releasePasteNote() else clipboardManager?.clearPasteNote()
+        return committed
     }
 
     // The search queries for emoji, clipboard history and sketch mode.

@@ -2,6 +2,12 @@
 <!-- Strings only this fork of Thumb Key has, kept apart from the original's strings.xml -->
 <resources>
     <string name="clipboard_clear_unpinned">Delete all except pinned</string>
+    <string name="clipboard_show_character_count">Show character count</string>
+    <string name="clipboard_show_character_count_description">Show how many characters are in a clip</string>
+    <string name="clipboard_show_copied_at">Show copy time</string>
+    <string name="clipboard_show_copied_at_description">Show when a clip was copied</string>
+    <string name="clipboard_move_to_top_on_paste">Move item to top on paste</string>
+    <string name="clipboard_move_to_top_on_paste_description">After pasting, move that clip to the top. Off leaves it where it is.</string>
     <string name="save_sensitive_clips">Save protected clips</string>
     <string name="save_sensitive_clips_description">Also keep text that password managers and other apps mark as sensitive, such as passwords. It\'s stored unencrypted in the history.</string>
     <string name="slide_cursor_precise">Precise: one character per step</string>
