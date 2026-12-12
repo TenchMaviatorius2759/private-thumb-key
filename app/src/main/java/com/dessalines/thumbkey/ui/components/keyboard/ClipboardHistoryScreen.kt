@@ -1,11 +1,16 @@
 package com.dessalines.thumbkey.ui.components.keyboard
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -67,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dessalines.thumbkey.R
 import com.dessalines.thumbkey.db.ClipboardItem
+import com.dessalines.thumbkey.db.clipboardMetadataLine
 import com.dessalines.thumbkey.utils.KeyboardFieldConnection
 
 /**
@@ -97,6 +105,8 @@ fun ClipboardHistoryScreen(
     keyPadding: Int,
     cornerRadius: Float,
     vibrateOnTap: Boolean,
+    showCharacterCount: Boolean = true,
+    showCopiedAt: Boolean = true,
     selectedPinId: Int? = null,
     onSelectPin: (Int) -> Unit = {},
     overlay: Boolean = false,
@@ -254,6 +264,8 @@ fun ClipboardHistoryScreen(
                 item = preview,
                 cornerRadius = cornerRadius,
                 vibrateOnTap = vibrateOnTap,
+                showCharacterCount = showCharacterCount,
+                showCopiedAt = showCopiedAt,
                 palette = palette,
                 onPaste = {
                     dismissPreview()
@@ -347,6 +359,58 @@ private fun ClipboardTopRow(
     }
 }
 
+private const val CHIP_PRESSED_SCALE = 0.92f
+
+@Composable
+private fun ClipboardChipSurface(
+    modifier: Modifier,
+    shape: Shape,
+    container: Color,
+    rippleColor: Color,
+    enabled: Boolean,
+    hapticFeedbackEnabled: Boolean,
+    onClickLabel: String,
+    onClick: () -> Unit,
+    onLongClickLabel: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (enabled && pressed) CHIP_PRESSED_SCALE else 1f,
+        animationSpec =
+            spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMedium,
+            ),
+        label = "clipboardChipPress",
+    )
+    Box(
+        modifier =
+            modifier
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }.clip(shape)
+                .background(if (enabled) container else container.copy(alpha = 0.38f))
+                .combinedClickable(
+                    interactionSource = interaction,
+                    indication = ripple(color = rippleColor),
+                    enabled = enabled,
+                    onClickLabel = onClickLabel,
+                    onLongClickLabel = onLongClickLabel,
+                    role = Role.Button,
+                    hapticFeedbackEnabled = hapticFeedbackEnabled,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}
+
 @Composable
 private fun ClipboardIconChip(
     icon: ImageVector,
@@ -358,20 +422,15 @@ private fun ClipboardIconChip(
     enabled: Boolean = true,
     shape: Shape = RoundedCornerShape(ClipboardMetrics.ChipCorner),
 ) {
-    Box(
-        modifier =
-            Modifier
-                .size(ClipboardMetrics.Chip)
-                .clip(shape)
-                .background(if (enabled) container else container.copy(alpha = 0.38f))
-                .combinedClickable(
-                    enabled = enabled,
-                    onClickLabel = label,
-                    role = Role.Button,
-                    hapticFeedbackEnabled = vibrateOnTap,
-                    onClick = onClick,
-                ),
-        contentAlignment = Alignment.Center,
+    ClipboardChipSurface(
+        modifier = Modifier.size(ClipboardMetrics.Chip),
+        shape = shape,
+        container = container,
+        rippleColor = ink,
+        enabled = enabled,
+        hapticFeedbackEnabled = vibrateOnTap,
+        onClickLabel = label,
+        onClick = onClick,
     ) {
         Icon(
             imageVector = icon,
@@ -391,39 +450,38 @@ private fun PinnedClipboardChip(
     onClick: () -> Unit,
     onPreview: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(ClipboardMetrics.ChipCorner)
-    Row(
-        modifier =
-            Modifier
-                .widthIn(max = 108.dp)
-                .height(ClipboardMetrics.Chip)
-                .clip(shape)
-                .background(fill)
-                .combinedClickable(
-                    onClickLabel = stringResource(R.string.clipboard_paste),
-                    onLongClickLabel = stringResource(R.string.clipboard_preview),
-                    role = Role.Button,
-                    hapticFeedbackEnabled = vibrateOnTap,
-                    onClick = onClick,
-                    onLongClick = onPreview,
-                ).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ClipboardChipSurface(
+        modifier = Modifier.widthIn(max = 108.dp).height(ClipboardMetrics.Chip),
+        shape = RoundedCornerShape(ClipboardMetrics.ChipCorner),
+        container = fill,
+        rippleColor = ink,
+        enabled = true,
+        hapticFeedbackEnabled = vibrateOnTap,
+        onClickLabel = stringResource(R.string.clipboard_paste),
+        onLongClickLabel = stringResource(R.string.clipboard_preview),
+        onClick = onClick,
+        onLongClick = onPreview,
     ) {
-        Icon(
-            imageVector = Icons.Filled.PushPin,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            tint = ink,
-        )
-        Text(
-            text = item.singleLinePreview(),
-            modifier = Modifier.widthIn(max = 68.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = ink,
-            maxLines = 1,
-            overflow = TextOverflow.MiddleEllipsis,
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.PushPin,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = ink,
+            )
+            Text(
+                text = item.singleLinePreview(),
+                modifier = Modifier.widthIn(max = 68.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = ink,
+                maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis,
+            )
+        }
     }
 }
 
@@ -730,6 +788,8 @@ private fun ClipboardContextSheet(
     item: ClipboardItem,
     cornerRadius: Float,
     vibrateOnTap: Boolean,
+    showCharacterCount: Boolean,
+    showCopiedAt: Boolean,
     palette: ClipboardPalette,
     onPaste: () -> Unit,
     onTogglePin: () -> Unit,
@@ -788,7 +848,14 @@ private fun ClipboardContextSheet(
                     modifier = Modifier.fillMaxSize(),
                     horizontalArrangement = Arrangement.spacedBy(ClipboardMetrics.Gap),
                 ) {
-                    ClipboardSheetText(item, ink, muted, Modifier.weight(1f).fillMaxHeight())
+                    ClipboardSheetText(
+                        item,
+                        showCharacterCount,
+                        showCopiedAt,
+                        ink,
+                        muted,
+                        Modifier.weight(1f).fillMaxHeight(),
+                    )
                     Column(
                         modifier = Modifier.fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(ClipboardMetrics.Gap, Alignment.CenterVertically),
@@ -807,7 +874,14 @@ private fun ClipboardContextSheet(
                     ) {
                         actions()
                     }
-                    ClipboardSheetText(item, ink, muted, Modifier.weight(1f).fillMaxWidth())
+                    ClipboardSheetText(
+                        item,
+                        showCharacterCount,
+                        showCopiedAt,
+                        ink,
+                        muted,
+                        Modifier.weight(1f).fillMaxWidth(),
+                    )
                 }
             }
         }
@@ -817,10 +891,17 @@ private fun ClipboardContextSheet(
 @Composable
 private fun ClipboardSheetText(
     item: ClipboardItem,
+    showCharacterCount: Boolean,
+    showCopiedAt: Boolean,
     ink: Color,
     muted: Color,
     modifier: Modifier = Modifier,
 ) {
+    val meta =
+        clipboardMetadataLine(
+            if (showCopiedAt) formatTimestamp(item.timestamp) else null,
+            if (showCharacterCount) stringResource(R.string.clipboard_characters, item.text.length) else null,
+        )
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -830,19 +911,14 @@ private fun ClipboardSheetText(
             style = MaterialTheme.typography.bodyLarge,
             color = ink,
         )
-        Text(
-            text = clipboardMeta(item),
-            style = MaterialTheme.typography.labelSmall,
-            color = muted,
-        )
+        if (meta != null) {
+            Text(
+                text = meta,
+                style = MaterialTheme.typography.labelSmall,
+                color = muted,
+            )
+        }
     }
-}
-
-@Composable
-private fun clipboardMeta(item: ClipboardItem): String {
-    val whenText = formatTimestamp(item.timestamp)
-    val countText = stringResource(R.string.clipboard_characters, item.text.length)
-    return "$whenText · $countText"
 }
 
 @Composable

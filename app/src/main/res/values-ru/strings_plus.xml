@@ -10,6 +10,12 @@
     <string name="clipboard_search_hint">Поиск в буфере обмена</string>
     <string name="clipboard_search_no_matches">Записи не найдены</string>
     <string name="clipboard_clear_unpinned">Удалить всё, кроме закреплённых</string>
+    <string name="clipboard_show_character_count">Показывать число символов</string>
+    <string name="clipboard_show_character_count_description">Показывать, сколько символов в записи</string>
+    <string name="clipboard_show_copied_at">Показывать время копирования</string>
+    <string name="clipboard_show_copied_at_description">Показывать, когда запись была скопирована</string>
+    <string name="clipboard_move_to_top_on_paste">Перемещать запись вверх при вставке</string>
+    <string name="clipboard_move_to_top_on_paste_description">После вставки запись поднимается вверх. Если выключено, она остаётся на месте.</string>
     <string name="keyboard_opacity">Непрозрачность клавиатуры: %1$s%%</string>
     <string name="floating_handle_position">Положение ручки плавающей клавиатуры</string>
     <string name="bottom">Снизу</string>

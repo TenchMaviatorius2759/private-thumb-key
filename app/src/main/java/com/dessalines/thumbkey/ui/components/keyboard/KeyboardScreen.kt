@@ -51,6 +51,8 @@ import com.dessalines.thumbkey.db.DEFAULT_AUTO_SIZE_KEYS
 import com.dessalines.thumbkey.db.DEFAULT_BACKDROP_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_CIRCULAR_DRAG_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_HISTORY_ENABLED
+import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_SHOW_CHARACTER_COUNT
+import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_SHOW_COPIED_AT
 import com.dessalines.thumbkey.db.DEFAULT_CLOCKWISE_DRAG_ACTION
 import com.dessalines.thumbkey.db.DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION
 import com.dessalines.thumbkey.db.DEFAULT_DRAG_RETURN_ENABLED
@@ -229,6 +231,10 @@ fun KeyboardScreen(
 
     val clipboardHistoryEnabled =
         (settings?.clipboardHistoryEnabled ?: DEFAULT_CLIPBOARD_HISTORY_ENABLED).toBool()
+    val clipboardShowCharacterCount =
+        (settings?.clipboardShowCharacterCount ?: DEFAULT_CLIPBOARD_SHOW_CHARACTER_COUNT).toBool()
+    val clipboardShowCopiedAt =
+        (settings?.clipboardShowCopiedAt ?: DEFAULT_CLIPBOARD_SHOW_COPIED_AT).toBool()
     val clipboardScope = rememberCoroutineScope()
     val clipboardDeletion = remember { Mutex() }
     var clipboardUndo by remember { mutableStateOf<ClipboardUndo?>(null) }
@@ -262,7 +268,7 @@ fun KeyboardScreen(
     }
     val pasteClip: (ClipboardItem) -> Unit = { item ->
         if (ctx.pasteClipboardEntry(item.text)) {
-            clipboardScope.launch { clipboardRepository.updateTimestampToNow(item) }
+            clipboardScope.launch { clipboardRepository.onPasted(item) }
         }
     }
     // Pasting stays in the clipboard. Search was typed on the letter keys, so leave that
@@ -1012,6 +1018,8 @@ fun KeyboardScreen(
                         keyPadding = keyPadding,
                         cornerRadius = cornerRadius,
                         vibrateOnTap = vibrateOnTap,
+                        showCharacterCount = clipboardShowCharacterCount,
+                        showCopiedAt = clipboardShowCopiedAt,
                         selectedPinId = selectedPinId,
                         onSelectPin = { selectedPinId = it },
                         undoBar = clipboardUndoBar,
@@ -1446,6 +1454,8 @@ fun KeyboardScreen(
                         keyPadding = keyPadding,
                         cornerRadius = cornerRadius,
                         vibrateOnTap = vibrateOnTap,
+                        showCharacterCount = clipboardShowCharacterCount,
+                        showCopiedAt = clipboardShowCopiedAt,
                         onItemClick = pasteClipStay,
                         onItemPaste = pasteClipStay,
                         onItemDelete = deleteClip,

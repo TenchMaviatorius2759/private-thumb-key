@@ -23,9 +23,25 @@ class ClipboardRepository(
                 clipboardItemDao.insert(ClipboardItem(text = text))
                 enforceSizeLimit(settings)
             } else {
+                // Copied again, so this becomes the newest entry. A paste does not come through here.
                 updateTimestampToNow(existing)
             }
         }
+    }
+
+    /**
+     * A paste writes into the field and does not copy again.
+     * The entry stays where it is unless the setting refreshes its timestamp,
+     * which the history order (`is_pinned DESC, timestamp DESC`) then brings forward.
+     */
+    suspend fun onPasted(item: ClipboardItem) {
+        val settings = clipboardSettings() ?: return
+        val timestamp =
+            timestampAfterPaste(
+                settings.clipboardMoveToTopOnPaste.toBool(),
+                System.currentTimeMillis(),
+            ) ?: return
+        clipboardItemDao.updateTimestamp(item.id, timestamp)
     }
 
     /** Updates recency without writing an older snapshot of the entry's pin state. */

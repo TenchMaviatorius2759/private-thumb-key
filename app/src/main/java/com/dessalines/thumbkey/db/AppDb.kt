@@ -75,6 +75,9 @@ const val DEFAULT_CLIPBOARD_SIZE_LIMIT_ENABLED = 1
 const val DEFAULT_CLIPBOARD_MAX_SIZE = 20
 const val MIN_CLIPBOARD_MAX_SIZE = 2
 const val MAX_CLIPBOARD_MAX_SIZE = 100
+const val DEFAULT_CLIPBOARD_SHOW_CHARACTER_COUNT = 1
+const val DEFAULT_CLIPBOARD_SHOW_COPIED_AT = 1
+const val DEFAULT_CLIPBOARD_MOVE_TO_TOP_ON_PASTE = 0
 const val DEFAULT_USE_PRIVATE_CLIPBOARD = 0
 const val DEFAULT_SHOW_ON_SCREEN_KEYBOARD = 0
 const val DEFAULT_SWITCH_IME_MODE = 0
@@ -393,6 +396,21 @@ data class AppSettings(
         defaultValue = DEFAULT_SWIPE_TRAIL_ENABLED.toString(),
     )
     val swipeTrailEnabled: Int = DEFAULT_SWIPE_TRAIL_ENABLED,
+    @ColumnInfo(
+        name = "clipboard_show_character_count",
+        defaultValue = DEFAULT_CLIPBOARD_SHOW_CHARACTER_COUNT.toString(),
+    )
+    val clipboardShowCharacterCount: Int = DEFAULT_CLIPBOARD_SHOW_CHARACTER_COUNT,
+    @ColumnInfo(
+        name = "clipboard_show_copied_at",
+        defaultValue = DEFAULT_CLIPBOARD_SHOW_COPIED_AT.toString(),
+    )
+    val clipboardShowCopiedAt: Int = DEFAULT_CLIPBOARD_SHOW_COPIED_AT,
+    @ColumnInfo(
+        name = "clipboard_move_to_top_on_paste",
+        defaultValue = DEFAULT_CLIPBOARD_MOVE_TO_TOP_ON_PASTE.toString(),
+    )
+    val clipboardMoveToTopOnPaste: Int = DEFAULT_CLIPBOARD_MOVE_TO_TOP_ON_PASTE,
 )
 
 data class LayoutsUpdate(
@@ -591,6 +609,12 @@ data class ClipboardSettingsUpdate(
         name = "use_private_clipboard",
     )
     val usePrivateClipboard: Int,
+    @ColumnInfo(name = "clipboard_show_character_count")
+    val clipboardShowCharacterCount: Int,
+    @ColumnInfo(name = "clipboard_show_copied_at")
+    val clipboardShowCopiedAt: Int,
+    @ColumnInfo(name = "clipboard_move_to_top_on_paste")
+    val clipboardMoveToTopOnPaste: Int,
 )
 
 data class OtherSettingsUpdate(
@@ -710,7 +734,7 @@ class AppSettingsRepository(
 }
 
 @Database(
-    version = 31,
+    version = 32,
     entities = [AppSettings::class],
     exportSchema = true,
 )
@@ -763,6 +787,7 @@ abstract class AppDB : RoomDatabase() {
                             MIGRATION_28_29,
                             MIGRATION_29_30,
                             MIGRATION_30_31,
+                            MIGRATION_31_32,
                         )
                         // Necessary because it can't insert data on creation
                         .addCallback(

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.HourglassTop
 import androidx.compose.material.icons.outlined.Numbers
 import androidx.compose.material.icons.outlined.Password
+import androidx.compose.material.icons.outlined.VerticalAlignTop
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -45,6 +46,9 @@ import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_AUTO_CLEANUP_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_CLEANUP_AFTER_MINUTES
 import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_HISTORY_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_MAX_SIZE
+import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_MOVE_TO_TOP_ON_PASTE
+import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_SHOW_CHARACTER_COUNT
+import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_SHOW_COPIED_AT
 import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_SIZE_LIMIT_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_USE_PRIVATE_CLIPBOARD
 import com.dessalines.thumbkey.db.MAX_CLIPBOARD_MAX_SIZE
@@ -107,6 +111,12 @@ fun ClipboardSettingsScreen(
     var clipboardMaxSizeState =
         (settings?.clipboardMaxSize ?: DEFAULT_CLIPBOARD_MAX_SIZE).toFloat()
     var clipboardMaxSizeSliderState by remember { mutableFloatStateOf(clipboardMaxSizeState) }
+    var clipboardShowCharacterCountState =
+        (settings?.clipboardShowCharacterCount ?: DEFAULT_CLIPBOARD_SHOW_CHARACTER_COUNT).toBool()
+    var clipboardShowCopiedAtState =
+        (settings?.clipboardShowCopiedAt ?: DEFAULT_CLIPBOARD_SHOW_COPIED_AT).toBool()
+    var clipboardMoveToTopOnPasteState =
+        (settings?.clipboardMoveToTopOnPaste ?: DEFAULT_CLIPBOARD_MOVE_TO_TOP_ON_PASTE).toBool()
     var usePrivateClipboardState =
         (settings?.usePrivateClipboard ?: DEFAULT_USE_PRIVATE_CLIPBOARD).toBool()
     val ctx = LocalContext.current
@@ -125,6 +135,9 @@ fun ClipboardSettingsScreen(
                 clipboardSizeLimitEnabled = clipboardSizeLimitEnabledState.toInt(),
                 clipboardMaxSize = clipboardMaxSizeState.toInt(),
                 usePrivateClipboard = usePrivateClipboardState.toInt(),
+                clipboardShowCharacterCount = clipboardShowCharacterCountState.toInt(),
+                clipboardShowCopiedAt = clipboardShowCopiedAtState.toInt(),
+                clipboardMoveToTopOnPaste = clipboardMoveToTopOnPasteState.toInt(),
             ),
         ) {
             clipboardRepository?.cleanUpHistory()
@@ -256,6 +269,66 @@ fun ClipboardSettingsScreen(
                         icon = {
                             Icon(
                                 imageVector = Icons.Outlined.DataArray,
+                                contentDescription = null,
+                            )
+                        },
+                    )
+                    SwitchPreference(
+                        value = clipboardShowCharacterCountState,
+                        onValueChange = {
+                            clipboardShowCharacterCountState = it
+                            updateClipboardSettings()
+                        },
+                        enabled = clipboardHistoryEnabledState,
+                        title = {
+                            Text(stringResource(R.string.clipboard_show_character_count))
+                        },
+                        summary = {
+                            Text(stringResource(R.string.clipboard_show_character_count_description))
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Numbers,
+                                contentDescription = null,
+                            )
+                        },
+                    )
+                    SwitchPreference(
+                        value = clipboardShowCopiedAtState,
+                        onValueChange = {
+                            clipboardShowCopiedAtState = it
+                            updateClipboardSettings()
+                        },
+                        enabled = clipboardHistoryEnabledState,
+                        title = {
+                            Text(stringResource(R.string.clipboard_show_copied_at))
+                        },
+                        summary = {
+                            Text(stringResource(R.string.clipboard_show_copied_at_description))
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.AccessTime,
+                                contentDescription = null,
+                            )
+                        },
+                    )
+                    SwitchPreference(
+                        value = clipboardMoveToTopOnPasteState,
+                        onValueChange = {
+                            clipboardMoveToTopOnPasteState = it
+                            updateClipboardSettings()
+                        },
+                        enabled = clipboardHistoryEnabledState,
+                        title = {
+                            Text(stringResource(R.string.clipboard_move_to_top_on_paste))
+                        },
+                        summary = {
+                            Text(stringResource(R.string.clipboard_move_to_top_on_paste_description))
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.VerticalAlignTop,
                                 contentDescription = null,
                             )
                         },

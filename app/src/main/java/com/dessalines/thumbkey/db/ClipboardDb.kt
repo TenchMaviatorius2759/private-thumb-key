@@ -29,6 +29,7 @@ data class ClipboardItem(
 
 @Dao
 interface ClipboardItemDao {
+    // Pinned first, then the newest copy. A paste keeps this order unless it refreshes the timestamp.
     @Query("SELECT * FROM ClipboardItem ORDER BY is_pinned DESC, timestamp DESC")
     fun getAllClipboardItems(): LiveData<List<ClipboardItem>>
 

@@ -4,6 +4,8 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import com.dessalines.thumbkey.db.ClipboardRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,6 +14,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 private const val LEGACY_EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
+private const val PASTE_ECHO_RELEASE_MS = 750L
 
 class ThumbKeyClipboardManager(
     private val context: Context,
@@ -22,6 +25,7 @@ class ThumbKeyClipboardManager(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var isListening = false
     private var privateClip: String? = null
+    private val pasteEcho = ClipboardPasteEcho()
 
     private fun addToClipboardRepo(text: String) {
         scope.launch {
@@ -51,8 +55,26 @@ class ThumbKeyClipboardManager(
             }
             // Keep explicit text only. Coercion can open another app's content URI.
             val text = clip.getItemAt(0).text ?: return@OnPrimaryClipChangedListener
-            if (text.isNotBlank()) addToClipboardRepo(text.toString())
+            if (text.isBlank()) return@OnPrimaryClipChangedListener
+            val value = text.toString()
+            // A paste commits into the field. If that also updates the clipboard, it is not a new copy.
+            if (pasteEcho.consumeIfEcho(value)) return@OnPrimaryClipChangedListener
+            addToClipboardRepo(value)
         }
+
+    /** Called just before a history paste, so the same text is not stored again. */
+    fun notePaste(text: String) {
+        pasteEcho.note(text)
+    }
+
+    fun clearPasteNote() {
+        pasteEcho.clear()
+    }
+
+    /** Drops the note after a clipboard echo would have arrived, so a later copy is kept. */
+    fun releasePasteNote() {
+        Handler(Looper.getMainLooper()).postDelayed({ pasteEcho.clear() }, PASTE_ECHO_RELEASE_MS)
+    }
 
     fun startListening() {
         if (!isListening) {

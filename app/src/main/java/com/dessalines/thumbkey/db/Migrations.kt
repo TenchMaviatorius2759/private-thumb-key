@@ -350,3 +350,18 @@ val MIGRATION_30_31 =
             )
         }
     }
+
+val MIGRATION_31_32 =
+    object : Migration(31, 32) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE AppSettings ADD COLUMN clipboard_show_character_count INTEGER NOT NULL DEFAULT $DEFAULT_CLIPBOARD_SHOW_CHARACTER_COUNT",
+            )
+            db.execSQL(
+                "ALTER TABLE AppSettings ADD COLUMN clipboard_show_copied_at INTEGER NOT NULL DEFAULT $DEFAULT_CLIPBOARD_SHOW_COPIED_AT",
+            )
+            db.execSQL(
+                "ALTER TABLE AppSettings ADD COLUMN clipboard_move_to_top_on_paste INTEGER NOT NULL DEFAULT $DEFAULT_CLIPBOARD_MOVE_TO_TOP_ON_PASTE",
+            )
+        }
+    }

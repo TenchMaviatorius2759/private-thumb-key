@@ -45,6 +45,9 @@ import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_AUTO_CLEANUP_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_CLEANUP_AFTER_MINUTES
 import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_HISTORY_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_MAX_SIZE
+import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_MOVE_TO_TOP_ON_PASTE
+import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_SHOW_CHARACTER_COUNT
+import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_SHOW_COPIED_AT
 import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_SIZE_LIMIT_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_CLOCKWISE_DRAG_ACTION
 import com.dessalines.thumbkey.db.DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION
@@ -320,6 +323,9 @@ private fun resetAppSettingsToDefault(appSettingsViewModel: AppSettingsViewModel
             clipboardCleanupAfterMinutes = DEFAULT_CLIPBOARD_CLEANUP_AFTER_MINUTES,
             clipboardSizeLimitEnabled = DEFAULT_CLIPBOARD_SIZE_LIMIT_ENABLED,
             clipboardMaxSize = DEFAULT_CLIPBOARD_MAX_SIZE,
+            clipboardShowCharacterCount = DEFAULT_CLIPBOARD_SHOW_CHARACTER_COUNT,
+            clipboardShowCopiedAt = DEFAULT_CLIPBOARD_SHOW_COPIED_AT,
+            clipboardMoveToTopOnPaste = DEFAULT_CLIPBOARD_MOVE_TO_TOP_ON_PASTE,
             usePrivateClipboard = DEFAULT_USE_PRIVATE_CLIPBOARD,
             showOnScreenKeyboard = DEFAULT_SHOW_ON_SCREEN_KEYBOARD,
             slideHoldEnabled = DEFAULT_SLIDE_HOLD_ENABLED,
