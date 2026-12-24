@@ -25,8 +25,8 @@ android {
         applicationId = "com.dessalines.thumbkey"
         minSdk = 24
         targetSdk = 37
-        versionCode = 194
-        versionName = "6.1.0"
+        versionCode = 195
+        versionName = "6.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -118,8 +118,8 @@ dependencies {
     implementation("androidx.compose.runtime:runtime-livedata:1.13.1")
 
     // Activities
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.activity:activity-ktx:1.13.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.activity:activity-ktx:1.13.1")
 
     // LiveData
     implementation("androidx.lifecycle:lifecycle-runtime-compose")
