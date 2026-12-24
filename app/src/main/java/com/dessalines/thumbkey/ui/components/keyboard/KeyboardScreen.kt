@@ -189,15 +189,20 @@ fun KeyboardScreen(
         }
     }
 
-    // A search's back buttons, and the system's Back, leave it for the main keyboard. Sketch
-    // mode's list closes with its search, so sketch mode opens on the pad next time.
     val closeSearch = {
-        if (search.target == KeyboardSearchTarget.SKETCH) sketch.list = null
-        search.target = null
-        mode = KeyboardMode.MAIN
+        val previous = search.target
+        if (previous == KeyboardSearchTarget.SKETCH) sketch.list = null
+        if (previous == KeyboardSearchTarget.CLIPBOARD_EDITOR) {
+            search.clearQuery(KeyboardSearchTarget.CLIPBOARD_EDITOR)
+            search.target = null
+            ctx.setInputRedirect(null)
+            mode = KeyboardMode.CLIPBOARD
+        } else {
+            search.target = null
+            mode = KeyboardMode.MAIN
+        }
     }
 
-    // Enter in a search goes back to the screen it searches, filtered by its query
     val returnFromSearch: () -> Unit = {
         search.target?.let { target ->
             search.target = null
@@ -205,6 +210,7 @@ fun KeyboardScreen(
                 when (target) {
                     KeyboardSearchTarget.EMOJI -> KeyboardMode.EMOJI
                     KeyboardSearchTarget.CLIPBOARD -> KeyboardMode.CLIPBOARD
+                    KeyboardSearchTarget.CLIPBOARD_EDITOR -> KeyboardMode.CLIPBOARD
                     KeyboardSearchTarget.SKETCH -> KeyboardMode.SKETCH
                 }
         }
@@ -244,7 +250,12 @@ fun KeyboardScreen(
         if (!clipboardHistoryEnabled || (mode != KeyboardMode.CLIPBOARD && search.target != KeyboardSearchTarget.CLIPBOARD)) {
             clipboardUndo = null
         }
-        if (!clipboardHistoryEnabled && search.target == KeyboardSearchTarget.CLIPBOARD) closeSearch()
+        if (
+            !clipboardHistoryEnabled &&
+            (search.target == KeyboardSearchTarget.CLIPBOARD || search.target == KeyboardSearchTarget.CLIPBOARD_EDITOR)
+        ) {
+            closeSearch()
+        }
     }
 
     LaunchedEffect(clipboardUndo) {
@@ -264,30 +275,63 @@ fun KeyboardScreen(
         }
     }
     val deleteClip: (ClipboardItem) -> Unit = { item -> deleteClipsWithUndo { clipboardRepository.deleteItem(item) } }
+    val deleteClipsByIds: (List<Int>) -> Unit = { ids -> deleteClipsWithUndo { clipboardRepository.deleteItems(ids) } }
     val toggleClipPin: (ClipboardItem) -> Unit = { item ->
         clipboardScope.launch { clipboardRepository.togglePin(item) }
     }
-    val pasteClip: (ClipboardItem) -> Unit = { item ->
-        if (ctx.pasteClipboardEntry(item.text)) {
+    val pinClipsByIds: (List<Int>) -> Unit = { ids ->
+        clipboardScope.launch { clipboardRepository.setPinned(ids, true) }
+    }
+    val toggleClipSensitive: (ClipboardItem) -> Unit = { item ->
+        clipboardScope.launch { clipboardRepository.toggleSensitive(item) }
+    }
+    val pasteTextStay: (String, ClipboardItem?) -> Unit = { text, item ->
+        if (ctx.pasteClipboardEntry(text) && item != null) {
             clipboardScope.launch { clipboardRepository.onPasted(item) }
         }
-    }
-    // Pasting stays in the clipboard. Search was typed on the letter keys, so leave that
-    // overlay for the clipboard section instead of dropping back to the letters.
-    var selectedPinId by remember { mutableStateOf<Int?>(null) }
-    val pasteClipStay: (ClipboardItem) -> Unit = { item ->
-        pasteClip(item)
-        if (item.isPinned) selectedPinId = item.id
         if (search.target == KeyboardSearchTarget.CLIPBOARD) {
             search.target = null
             ctx.setInputRedirect(null)
             mode = KeyboardMode.CLIPBOARD
         }
     }
-    LaunchedEffect(clipboardItems) {
-        if (selectedPinId != null && clipboardItems.none { it.id == selectedPinId && it.isPinned }) {
-            selectedPinId = null
+    var editingClipId by remember { mutableStateOf<Int?>(null) }
+    val openCreateTemplate: () -> Unit = {
+        editingClipId = null
+        search.target = KeyboardSearchTarget.CLIPBOARD_EDITOR
+        search.query = ""
+        mode = KeyboardMode.MAIN
+    }
+    val openEditClip: (ClipboardItem) -> Unit = { item ->
+        editingClipId = item.id
+        search.target = KeyboardSearchTarget.CLIPBOARD_EDITOR
+        search.query = item.text
+        mode = KeyboardMode.MAIN
+    }
+    val saveEditedClip: () -> Unit = {
+        val draft = search.query.trim()
+        val targetId = editingClipId
+        if (draft.isNotEmpty()) {
+            clipboardScope.launch {
+                if (targetId == null) {
+                    clipboardRepository.addTemplate(draft)
+                } else {
+                    clipboardRepository.updateItemText(targetId, draft)
+                }
+            }
         }
+        editingClipId = null
+        search.clearQuery(KeyboardSearchTarget.CLIPBOARD_EDITOR)
+        search.target = null
+        ctx.setInputRedirect(null)
+        mode = KeyboardMode.CLIPBOARD
+    }
+    val cancelEditedClip: () -> Unit = {
+        editingClipId = null
+        search.clearQuery(KeyboardSearchTarget.CLIPBOARD_EDITOR)
+        search.target = null
+        ctx.setInputRedirect(null)
+        mode = KeyboardMode.CLIPBOARD
     }
     val clipboardUndoBar: @Composable () -> Unit = {
         ClipboardUndoBar(
@@ -956,9 +1000,8 @@ fun KeyboardScreen(
                 }
             }
         } else if (mode == KeyboardMode.CLIPBOARD) {
-            // Leave space to read the clip even with a short custom key height.
             val rowCount = keyboardDefinition.modes.main.arr.size
-            val keyboardHeight = (effectiveKeyHeight * rowCount).dp.coerceAtLeast(ClipboardMetrics.PanelMinHeight)
+            val keyboardHeight = (effectiveKeyHeight * rowCount).dp.coerceAtLeast(ClipboardMetrics.panelMinHeight)
 
             LaunchedEffect(settings?.clipboardHistoryEnabled) {
                 if (settings != null) clipboardRepository.cleanUpHistory()
@@ -975,7 +1018,6 @@ fun KeyboardScreen(
                             },
                         ),
             ) {
-                // adds a pretty line if you're using the backdrop
                 if (backdropEnabled) {
                     Box(
                         modifier =
@@ -1003,15 +1045,19 @@ fun KeyboardScreen(
                     ClipboardHistoryScreen(
                         clipboardItems = clipboardItems,
                         isEnabled = clipboardHistoryEnabled,
-                        onItemClick = pasteClipStay,
-                        onItemPaste = pasteClipStay,
+                        onItemClick = { item -> pasteTextStay(item.text, item) },
+                        onPasteText = pasteTextStay,
                         onItemDelete = deleteClip,
+                        onItemsDelete = deleteClipsByIds,
                         onItemTogglePin = toggleClipPin,
+                        onItemsPin = pinClipsByIds,
+                        onItemToggleSensitive = toggleClipSensitive,
+                        onCreateTemplate = openCreateTemplate,
+                        onEditItem = openEditClip,
                         onBack = { mode = KeyboardMode.MAIN },
                         onClearAll = { deleteClipsWithUndo(clipboardRepository::clearUnpinned) },
                         onGoToClipboardSettings = onGoToClipboardSettings,
                         onSearch = {
-                            // Typed with the layout's letter keys
                             search.target = KeyboardSearchTarget.CLIPBOARD
                             mode = KeyboardMode.MAIN
                         },
@@ -1023,8 +1069,6 @@ fun KeyboardScreen(
                         vibrateOnTap = vibrateOnTap,
                         showCharacterCount = clipboardShowCharacterCount,
                         showCopiedAt = clipboardShowCopiedAt,
-                        selectedPinId = selectedPinId,
-                        onSelectPin = { selectedPinId = it },
                         undoBar = clipboardUndoBar,
                     )
                 }
@@ -1451,7 +1495,6 @@ fun KeyboardScreen(
                     Box { drawKeyboards() }
                 }
             } else if (search.target == KeyboardSearchTarget.CLIPBOARD) {
-                // The clipboard history's search, typed with the layout's keys below it
                 Column {
                     ClipboardSearch(
                         state = search,
@@ -1461,16 +1504,31 @@ fun KeyboardScreen(
                         vibrateOnTap = vibrateOnTap,
                         showCharacterCount = clipboardShowCharacterCount,
                         showCopiedAt = clipboardShowCopiedAt,
-                        onItemClick = pasteClipStay,
-                        onItemPaste = pasteClipStay,
+                        onItemClick = { item -> pasteTextStay(item.text, item) },
+                        onPasteText = pasteTextStay,
                         onItemDelete = deleteClip,
+                        onItemsDelete = deleteClipsByIds,
                         onItemTogglePin = toggleClipPin,
+                        onItemsPin = pinClipsByIds,
+                        onItemToggleSensitive = toggleClipSensitive,
+                        onCreateTemplate = openCreateTemplate,
+                        onEditItem = openEditClip,
                         onClearAll = { deleteClipsWithUndo(clipboardRepository::clearUnpinned) },
                         onEnter = returnFromSearch,
                         onClose = closeSearch,
-                        selectedPinId = selectedPinId,
-                        onSelectPin = { selectedPinId = it },
                         undoBar = clipboardUndoBar,
+                    )
+                    Box { drawKeyboards() }
+                }
+            } else if (search.target == KeyboardSearchTarget.CLIPBOARD_EDITOR) {
+                Column {
+                    ClipboardEditor(
+                        state = search,
+                        isEditingExisting = editingClipId != null,
+                        keyPadding = keyPadding,
+                        vibrateOnTap = vibrateOnTap,
+                        onSave = saveEditedClip,
+                        onCancel = cancelEditedClip,
                     )
                     Box { drawKeyboards() }
                 }

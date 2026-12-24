@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,8 +61,7 @@ import org.kodein.emoji.all
 enum class KeyboardSearchTarget {
     EMOJI,
     CLIPBOARD,
-
-    // Sketch mode's open list
+    CLIPBOARD_EDITOR,
     SKETCH,
 }
 
@@ -407,11 +407,6 @@ fun searchClipboardItems(
     return items.filter { item -> words.all { item.text.contains(it, ignoreCase = true) } }
 }
 
-/**
- * Clipboard search above the keys. Matches are one list above the field the keys type into,
- * and that field sits just above the keys. Enter returns to the history, still filtered;
- * Back leaves the search.
- */
 @Composable
 fun ClipboardSearch(
     state: KeyboardSearchState,
@@ -422,14 +417,17 @@ fun ClipboardSearch(
     showCharacterCount: Boolean = true,
     showCopiedAt: Boolean = true,
     onItemClick: (ClipboardItem) -> Unit,
-    onItemPaste: (ClipboardItem) -> Unit,
+    onPasteText: (String, ClipboardItem?) -> Unit,
     onItemDelete: (ClipboardItem) -> Unit,
+    onItemsDelete: (List<Int>) -> Unit,
     onItemTogglePin: (ClipboardItem) -> Unit,
+    onItemsPin: (List<Int>) -> Unit,
+    onItemToggleSensitive: (ClipboardItem) -> Unit,
+    onCreateTemplate: () -> Unit,
+    onEditItem: (ClipboardItem) -> Unit,
     onClearAll: () -> Unit,
     onEnter: () -> Unit,
     onClose: () -> Unit,
-    selectedPinId: Int? = null,
-    onSelectPin: (Int) -> Unit = {},
     undoBar: @Composable () -> Unit = {},
 ) {
     val field = rememberRedirectedField(state, onEnter)
@@ -437,9 +435,14 @@ fun ClipboardSearch(
         clipboardItems = clipboardItems,
         isEnabled = true,
         onItemClick = onItemClick,
-        onItemPaste = onItemPaste,
+        onPasteText = onPasteText,
         onItemDelete = onItemDelete,
+        onItemsDelete = onItemsDelete,
         onItemTogglePin = onItemTogglePin,
+        onItemsPin = onItemsPin,
+        onItemToggleSensitive = onItemToggleSensitive,
+        onCreateTemplate = onCreateTemplate,
+        onEditItem = onEditItem,
         onBack = onClose,
         onClearAll = onClearAll,
         onGoToClipboardSettings = {},
@@ -452,9 +455,30 @@ fun ClipboardSearch(
         vibrateOnTap = vibrateOnTap,
         showCharacterCount = showCharacterCount,
         showCopiedAt = showCopiedAt,
-        selectedPinId = selectedPinId,
-        onSelectPin = onSelectPin,
         overlay = true,
         undoBar = undoBar,
+    )
+}
+
+@Composable
+fun ClipboardEditor(
+    state: KeyboardSearchState,
+    isEditingExisting: Boolean,
+    keyPadding: Int,
+    vibrateOnTap: Boolean,
+    onSave: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val currentOnSave by rememberUpdatedState(onSave)
+    val field = rememberRedirectedField(state) { currentOnSave() }
+    ClipboardEditorOverlay(
+        text = state.query,
+        isEditingExisting = isEditingExisting,
+        selection = field.selection,
+        keyPadding = keyPadding,
+        vibrateOnTap = vibrateOnTap,
+        onClear = field::clear,
+        onSave = { currentOnSave() },
+        onCancel = onCancel,
     )
 }

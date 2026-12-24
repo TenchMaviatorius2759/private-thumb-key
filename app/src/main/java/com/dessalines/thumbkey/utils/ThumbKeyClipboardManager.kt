@@ -27,9 +27,12 @@ class ThumbKeyClipboardManager(
     private var privateClip: String? = null
     private val pasteEcho = ClipboardPasteEcho()
 
-    private fun addToClipboardRepo(text: String) {
+    private fun addToClipboardRepo(
+        text: String,
+        sensitive: Boolean,
+    ) {
         scope.launch {
-            clipboardRepository.addItem(text)
+            clipboardRepository.addItem(text, isSensitive = sensitive)
         }
     }
 
@@ -46,23 +49,20 @@ class ThumbKeyClipboardManager(
 
     private val clipboardListener =
         ClipboardManager.OnPrimaryClipChangedListener {
-            // A system change, including clearing it, ends the private paste path.
             forgetPrivateClip()
             val clip = systemClipboardManager.primaryClip
             if (clip == null || clip.itemCount == 0) return@OnPrimaryClipChangedListener
-            if (isSensitiveClip(clip.description) && !PlusSettings.saveSensitiveClips(context)) {
+            val sensitive = isSensitiveClip(clip.description)
+            if (sensitive && !PlusSettings.saveSensitiveClips(context)) {
                 return@OnPrimaryClipChangedListener
             }
-            // Keep explicit text only. Coercion can open another app's content URI.
             val text = clip.getItemAt(0).text ?: return@OnPrimaryClipChangedListener
             if (text.isBlank()) return@OnPrimaryClipChangedListener
             val value = text.toString()
-            // A paste commits into the field. If that also updates the clipboard, it is not a new copy.
             if (pasteEcho.consumeIfEcho(value)) return@OnPrimaryClipChangedListener
-            addToClipboardRepo(value)
+            addToClipboardRepo(value, sensitive)
         }
 
-    /** Called just before a history paste, so the same text is not stored again. */
     fun notePaste(text: String) {
         pasteEcho.note(text)
     }
@@ -71,7 +71,6 @@ class ThumbKeyClipboardManager(
         pasteEcho.clear()
     }
 
-    /** Drops the note after a clipboard echo would have arrived, so a later copy is kept. */
     fun releasePasteNote() {
         Handler(Looper.getMainLooper()).postDelayed({ pasteEcho.clear() }, PASTE_ECHO_RELEASE_MS)
     }
@@ -104,7 +103,9 @@ class ThumbKeyClipboardManager(
     ) {
         if (text.isEmpty()) return
         privateClip = text
-        if (!sensitive || PlusSettings.saveSensitiveClips(context)) addToClipboardRepo(text)
+        if (!sensitive || PlusSettings.saveSensitiveClips(context)) {
+            addToClipboardRepo(text, sensitive)
+        }
     }
 
     fun forgetPrivateClip() {

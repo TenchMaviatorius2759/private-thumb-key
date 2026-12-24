@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Strings only this fork of Thumb Key has, kept apart from the original's strings.xml -->
 <resources>
     <string name="clipboard_clear_unpinned">Delete all except pinned</string>
     <string name="clipboard_show_character_count">Show character count</string>
@@ -8,8 +7,22 @@
     <string name="clipboard_show_copied_at_description">Show when a clip was copied</string>
     <string name="clipboard_move_to_top_on_paste">Move item to top on paste</string>
     <string name="clipboard_move_to_top_on_paste_description">After pasting, move that clip to the top. Off leaves it where it is.</string>
+    <string name="clipboard_select_mode">Select clips</string>
+    <string name="clipboard_selected_count">Selected: %1$d</string>
+    <string name="clipboard_filter_all">All</string>
+    <string name="clipboard_filter_pinned">Pinned</string>
+    <string name="clipboard_filter_smart">Codes and links</string>
+    <string name="clipboard_filter_sensitive">Protected</string>
+    <string name="clipboard_filter_empty">No clips in this category</string>
+    <string name="clipboard_hide_sensitive">Protect clip</string>
+    <string name="clipboard_reveal_sensitive">Reveal clip</string>
+    <string name="clipboard_new_template_title">New pinned clip</string>
+    <string name="clipboard_edit_title">Edit clip</string>
+    <string name="clipboard_editor_hint">Type clip text…</string>
+    <string name="clipboard_save">Save</string>
+    <string name="clipboard_cancel">Cancel</string>
     <string name="save_sensitive_clips">Save protected clips</string>
-    <string name="save_sensitive_clips_description">Also keep text that password managers and other apps mark as sensitive, such as passwords. It\'s stored unencrypted in the history.</string>
+    <string name="save_sensitive_clips_description">Also keep text that password managers and other apps mark as sensitive, such as passwords. It\'s masked in the UI and stored unencrypted locally.</string>
     <string name="slide_cursor_precise">Precise: one character per step</string>
     <string name="slide_enable_description">Slide along the spacebar to move the cursor, up and sideways to select. Slide along backspace to select text, and delete it on release.</string>
     <string name="slide_mode_linear_description">The faster the finger, the farther the cursor jumps.</string>

@@ -13,27 +13,70 @@ class ClipboardRepository(
     private val clipboardItemDao = database.clipboardItemDao()
     val allClipboardItems: LiveData<List<ClipboardItem>> = clipboardItemDao.getAllClipboardItems()
 
-    suspend fun addItem(text: String) {
+    suspend fun addItem(
+        text: String,
+        isSensitive: Boolean = false,
+    ) {
         database.withTransaction {
             val settings = clipboardSettings() ?: return@withTransaction
             if (!settings.clipboardHistoryEnabled.toBool()) return@withTransaction
             clearExpired(settings)
             val existing = clipboardItemDao.findByText(text)
             if (existing == null) {
-                clipboardItemDao.insert(ClipboardItem(text = text))
+                clipboardItemDao.insert(ClipboardItem(text = text, isSensitive = isSensitive))
                 enforceSizeLimit(settings)
             } else {
-                // Copied again, so this becomes the newest entry. A paste does not come through here.
                 updateTimestampToNow(existing)
+                if (isSensitive && !existing.isSensitive) {
+                    clipboardItemDao.setSensitive(existing.id, true)
+                }
             }
         }
     }
 
-    /**
-     * A paste writes into the field and does not copy again.
-     * The entry stays where it is unless the setting refreshes its timestamp,
-     * which the history order (`is_pinned DESC, timestamp DESC`) then brings forward.
-     */
+    suspend fun addTemplate(text: String) {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return
+        database.withTransaction {
+            val settings = clipboardSettings() ?: return@withTransaction
+            if (!settings.clipboardHistoryEnabled.toBool()) return@withTransaction
+            val existing = clipboardItemDao.findByText(cleaned)
+            if (existing == null) {
+                clipboardItemDao.insert(ClipboardItem(text = cleaned, isPinned = true))
+            } else {
+                clipboardItemDao.updateTimestamp(existing.id, System.currentTimeMillis())
+                if (!existing.isPinned) {
+                    clipboardItemDao.setPinned(listOf(existing.id), true)
+                }
+            }
+        }
+    }
+
+    suspend fun updateItemText(
+        id: Int,
+        newText: String,
+    ) {
+        val cleaned = newText.trim()
+        if (cleaned.isEmpty()) return
+        database.withTransaction {
+            val current = clipboardItemDao.getById(id) ?: return@withTransaction
+            if (current.text == cleaned) return@withTransaction
+            val duplicate = clipboardItemDao.findByText(cleaned)
+            if (duplicate != null && duplicate.id != id) {
+                if (current.isPinned && !duplicate.isPinned) {
+                    clipboardItemDao.setPinned(listOf(duplicate.id), true)
+                }
+                if (current.isSensitive && !duplicate.isSensitive) {
+                    clipboardItemDao.setSensitive(duplicate.id, true)
+                }
+                clipboardItemDao.updateTimestamp(duplicate.id, System.currentTimeMillis())
+                clipboardItemDao.delete(current)
+            } else {
+                clipboardItemDao.updateText(id, cleaned)
+            }
+        }
+    }
+
     suspend fun onPasted(item: ClipboardItem) {
         val settings = clipboardSettings() ?: return
         val timestamp =
@@ -44,7 +87,6 @@ class ClipboardRepository(
         clipboardItemDao.updateTimestamp(item.id, timestamp)
     }
 
-    /** Updates recency without writing an older snapshot of the entry's pin state. */
     suspend fun updateTimestampToNow(item: ClipboardItem) {
         clipboardItemDao.updateTimestamp(item.id, System.currentTimeMillis())
     }
@@ -53,9 +95,22 @@ class ClipboardRepository(
         clipboardItemDao.togglePin(item.id)
     }
 
+    suspend fun setPinned(
+        ids: List<Int>,
+        pinned: Boolean,
+    ) {
+        if (ids.isEmpty()) return
+        clipboardItemDao.setPinned(ids, pinned)
+    }
+
+    suspend fun toggleSensitive(item: ClipboardItem) {
+        clipboardItemDao.setSensitive(item.id, !item.isSensitive)
+    }
+
     suspend fun deleteItem(item: ClipboardItem): List<ClipboardItem> = clipboardItemDao.deleteAndGetItem(item.id)
 
-    /** Restores deleted entries unless their text was copied again or history was disabled. */
+    suspend fun deleteItems(ids: List<Int>): List<ClipboardItem> = clipboardItemDao.deleteAndGetItems(ids)
+
     suspend fun restoreItems(items: List<ClipboardItem>) {
         database.withTransaction {
             val settings = clipboardSettings() ?: return@withTransaction

@@ -46,49 +46,38 @@ import com.dessalines.thumbkey.R
 import com.dessalines.thumbkey.db.ClipboardItem
 import kotlin.math.ceil
 
-/** How long the undo bar stays up after clips are deleted. */
 const val CLIPBOARD_UNDO_TIMEOUT_MILLIS = 5_000
 
-/**
- * Clips deleted from the clipboard history that can still be put back.
- *
- * Each deletion makes a new one, with a new [token], so the undo bar's countdown starts over.
- */
 data class ClipboardUndo(
     val items: List<ClipboardItem>,
     val token: Long = System.nanoTime(),
 ) {
     fun remainingMillis(): Long = (CLIPBOARD_UNDO_TIMEOUT_MILLIS - (System.nanoTime() - token) / 1_000_000).coerceAtLeast(0)
 
-    /**
-     * Adds clips deleted while this one's bar is still up, so Undo puts back all of them.
-     */
     fun plus(more: List<ClipboardItem>): ClipboardUndo {
         val ids = items.map { it.id }.toSet()
         return ClipboardUndo(items + more.filter { it.id !in ids })
     }
 }
 
-/**
- * The bar that offers to undo the deletion of one clip, or of all of them by Clear all, in the
- * style of Telegram's: a countdown ring with the seconds left, the message, and Undo.
- * It hides itself after [CLIPBOARD_UNDO_TIMEOUT_MILLIS], when the deletion stays.
- */
 @Composable
 fun ClipboardUndoBar(
     undo: ClipboardUndo?,
     onUndo: (ClipboardUndo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // The exit animation only needs the count, not the deleted clipboard text.
     val last = remember { LastUndoCount() }
     if (undo != null) last.value = undo.items.size
 
     AnimatedVisibility(
         visible = undo != null,
         modifier = modifier,
-        enter = slideInVertically { it } + fadeIn(),
-        exit = slideOutVertically { it } + fadeOut(),
+        enter =
+            slideInVertically(animationSpec = ClipboardMotion.spatialIntOffset()) { it / 2 } +
+                fadeIn(animationSpec = ClipboardMotion.effectsFloat()),
+        exit =
+            slideOutVertically(animationSpec = tween(150)) { it / 3 } +
+                fadeOut(animationSpec = tween(150)),
     ) {
         val remaining = remember { Animatable(0f) }
 
@@ -109,8 +98,6 @@ fun ClipboardUndoBar(
                 pluralStringResource(R.plurals.clipboard_items_deleted, count, count)
             }
 
-        // inverseSurface is the theme's contrasting bar. readableOn keeps the label off a
-        // fill the theme's on-color cannot actually be read against.
         val colors = MaterialTheme.colorScheme
         val background = colors.inverseSurface
         val content = colors.readableOn(background, colors.inverseOnSurface)
@@ -120,27 +107,26 @@ fun ClipboardUndoBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(4.dp)
-                    .clip(RoundedCornerShape(12.dp)),
+                    .clip(RoundedCornerShape(22.dp)),
             color = background,
             contentColor = content,
-            shadowElevation = 6.dp,
+            shadowElevation = 8.dp,
         ) {
             Row(
                 modifier =
                     Modifier
-                        .heightIn(min = 48.dp)
-                        .padding(start = 14.dp, end = 4.dp),
+                        .heightIn(min = 46.dp)
+                        .padding(start = 14.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 UndoCountdown(
                     remaining = { remaining.value },
                     color = content,
                 )
-                Spacer(Modifier.width(14.dp))
+                Spacer(Modifier.width(12.dp))
                 Text(
                     text = message,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -150,13 +136,13 @@ fun ClipboardUndoBar(
                         imageVector = Icons.AutoMirrored.Outlined.Undo,
                         contentDescription = null,
                         tint = accent,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.clipboard_undo),
                         color = accent,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.labelLarge,
                     )
                 }
             }
@@ -164,7 +150,6 @@ fun ClipboardUndoBar(
     }
 }
 
-/** A ring that empties as the time to undo runs out, with the seconds left in it. */
 @Composable
 private fun UndoCountdown(
     remaining: () -> Float,
@@ -178,7 +163,15 @@ private fun UndoCountdown(
     ) {
         Canvas(modifier = Modifier.size(24.dp)) {
             val stroke = 2.dp.toPx()
-            // Empties counterclockwise from the top, as in Telegram
+            drawArc(
+                color = color.copy(alpha = 0.2f),
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(stroke / 2, stroke / 2),
+                size = Size(size.width - stroke, size.height - stroke),
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
             drawArc(
                 color = color,
                 startAngle = -90f,
@@ -192,7 +185,7 @@ private fun UndoCountdown(
         Text(
             text = seconds.toString(),
             color = color,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
         )
     }

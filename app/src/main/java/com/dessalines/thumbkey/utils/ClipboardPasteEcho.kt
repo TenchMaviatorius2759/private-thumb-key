@@ -1,10 +1,5 @@
 package com.dessalines.thumbkey.utils
 
-/**
- * One clipboard change that repeats the text just pasted is the paste itself, not a new copy.
- * The text is held only until that change arrives, the caller releases it, or the window passes.
- * It is not logged.
- */
 internal class ClipboardPasteEcho(
     private val windowMillis: Long = 1_000L,
     private val now: () -> Long = System::currentTimeMillis,

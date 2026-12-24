@@ -269,6 +269,7 @@ class IMEService :
         sketchState.list = null
         searchState.target = null
         searchState.clearQuery(KeyboardSearchTarget.CLIPBOARD)
+        searchState.clearQuery(KeyboardSearchTarget.CLIPBOARD_EDITOR)
         val app = application as ThumbkeyApplication
         isFloatingMode =
             isFloatingPosition(
@@ -500,6 +501,7 @@ class IMEService :
         setInputRedirect(null)
         searchState.target = null
         searchState.clearQuery(KeyboardSearchTarget.CLIPBOARD)
+        searchState.clearQuery(KeyboardSearchTarget.CLIPBOARD_EDITOR)
         setBackLeavesSearch(false)
     }
 

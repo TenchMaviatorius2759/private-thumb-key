@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Russian for strings the original Thumb Key hasn't translated yet. Kept apart from
-     strings.xml: when the original translates one, the nightly sync removes it here, so the
-     two files never define the same string. -->
 <resources>
     <string name="floating">Плавающее</string>
     <string name="search_back">Назад</string>
@@ -16,6 +13,20 @@
     <string name="clipboard_show_copied_at_description">Показывать, когда запись была скопирована</string>
     <string name="clipboard_move_to_top_on_paste">Перемещать запись вверх при вставке</string>
     <string name="clipboard_move_to_top_on_paste_description">После вставки запись поднимается вверх. Если выключено, она остаётся на месте.</string>
+    <string name="clipboard_select_mode">Выбор записей</string>
+    <string name="clipboard_selected_count">Выбрано: %1$d</string>
+    <string name="clipboard_filter_all">Все</string>
+    <string name="clipboard_filter_pinned">Закреплённые</string>
+    <string name="clipboard_filter_smart">Коды и ссылки</string>
+    <string name="clipboard_filter_sensitive">Защищённые</string>
+    <string name="clipboard_filter_empty">В этой категории записей нет</string>
+    <string name="clipboard_hide_sensitive">Скрыть запись</string>
+    <string name="clipboard_reveal_sensitive">Показать запись</string>
+    <string name="clipboard_new_template_title">Новая закреплённая запись</string>
+    <string name="clipboard_edit_title">Редактирование записи</string>
+    <string name="clipboard_editor_hint">Введите текст записи…</string>
+    <string name="clipboard_save">Сохранить</string>
+    <string name="clipboard_cancel">Отмена</string>
     <string name="keyboard_opacity">Непрозрачность клавиатуры: %1$s%%</string>
     <string name="floating_handle_position">Положение ручки плавающей клавиатуры</string>
     <string name="bottom">Снизу</string>
@@ -30,10 +41,8 @@
     <string name="key_animation_from_origin">Из положения клавиши</string>
     <string name="swipe_trail">След свайпа</string>
     <string name="swipe_trail_summary">Показывать след при свайпе по клавишам</string>
-
-    <!-- Strings only this fork has -->
     <string name="save_sensitive_clips">Сохранять защищённые записи</string>
-    <string name="save_sensitive_clips_description">Сохранять в историю и текст, который менеджеры паролей и другие приложения помечают как конфиденциальный, например пароли. В истории он хранится незашифрованным.</string>
+    <string name="save_sensitive_clips_description">Сохранять в историю текст, который менеджеры паролей и другие приложения помечают как конфиденциальный. На экране он скрыт под маской, локально хранится без шифрования.</string>
     <string name="slide_cursor_precise">Точный: символ за шаг</string>
     <string name="slide_enable_description">Ведите палец по пробелу, чтобы двигать курсор, вверх и в сторону — чтобы выделять. По клавише удаления — выделяйте текст, он сотрётся, когда отпустите палец.</string>
     <string name="slide_mode_linear_description">Чем быстрее палец, тем дальше прыгает курсор.</string>

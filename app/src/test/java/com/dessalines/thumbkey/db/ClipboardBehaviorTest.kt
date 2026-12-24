@@ -52,10 +52,42 @@ class ClipboardBehaviorTest {
         assertFalse(echo.consumeIfEcho("alpha"))
     }
 
-    /**
-     * Same order as `SELECT * FROM ClipboardItem ORDER BY is_pinned DESC, timestamp DESC`.
-     * Pins 1 and 2, then unpinned 3, 4 and 5, oldest last.
-     */
+    @Test
+    fun classifierDetectsSensitiveOtpUrlEmailAndPlainText() {
+        val sensitive = ClipboardItem(id = 1, text = "K9#mP2!vQ8", isSensitive = true)
+        assertEquals(ClipboardContentKind.SENSITIVE, classifyClipboardItem(sensitive).kind)
+
+        val otp = ClipboardItem(id = 2, text = "Ваш код подтверждения: 482910. Не сообщайте его.")
+        val otpResult = classifyClipboardItem(otp)
+        assertEquals(ClipboardContentKind.OTP, otpResult.kind)
+        assertEquals("482910", otpResult.otpCode)
+        assertTrue(isFullSpanClipboardCard(otp, otpResult))
+
+        val url = ClipboardItem(id = 3, text = "https://github.com/TenchMaviatorius2759/private-thumb-key")
+        val urlResult = classifyClipboardItem(url)
+        assertEquals(ClipboardContentKind.URL, urlResult.kind)
+        assertEquals("github.com", urlResult.host)
+
+        val email = ClipboardItem(id = 4, text = "design-review@thumbkey.plus")
+        assertEquals(ClipboardContentKind.EMAIL, classifyClipboardItem(email).kind)
+
+        val yearOnly = ClipboardItem(id = 5, text = "Отчёт за 2026 год")
+        assertEquals(ClipboardContentKind.TEXT, classifyClipboardItem(yearOnly).kind)
+    }
+
+    @Test
+    fun filterMatchesCategoriesAccurately() {
+        val pinned = ClipboardItem(id = 1, text = "hello", isPinned = true)
+        val otp = ClipboardItem(id = 2, text = "Verification code 918273")
+        val secret = ClipboardItem(id = 3, text = "secret", isSensitive = true)
+
+        assertTrue(matchesClipboardFilter(pinned, classifyClipboardItem(pinned), ClipboardFilter.PINNED))
+        assertFalse(matchesClipboardFilter(otp, classifyClipboardItem(otp), ClipboardFilter.PINNED))
+        assertTrue(matchesClipboardFilter(otp, classifyClipboardItem(otp), ClipboardFilter.SMART))
+        assertTrue(matchesClipboardFilter(secret, classifyClipboardItem(secret), ClipboardFilter.SENSITIVE))
+        assertFalse(matchesClipboardFilter(pinned, classifyClipboardItem(pinned), ClipboardFilter.SENSITIVE))
+    }
+
     private fun historyIds(
         pastedId: Int,
         moveToTop: Boolean,
