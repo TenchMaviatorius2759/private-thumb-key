@@ -1,12 +1,8 @@
-name: Sync with upstream
-
-# Merges new commits of the original dessalines/thumb-key into main, every night
-# and on demand (Actions → Sync with upstream → Run workflow).
-# If a merge conflicts with the changes made here, the run fails and nothing is pushed.
+name: Weekly upstream sync
 
 on:
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 3 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -16,27 +12,34 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: main
           fetch-depth: 0
 
-      - name: Merge upstream main
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1
+
+      - name: Fetch and merge upstream commits
+        id: merge
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote add upstream https://github.com/dessalines/thumb-key.git
           git fetch upstream main
-          git merge --no-edit upstream/main
-
-          # Strings the original has now translated leave strings_plus.xml, or the build breaks
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git merge --no-ff -m "Sync with upstream dessalines/thumb-key" upstream/main
           python3 .github/scripts/drop_upstream_translations.py
           if ! git diff --quiet; then
-            git commit -am "Drop translations the original Thumb Key now has"
+            git commit -am "Remove duplicated strings now translated upstream"
           fi
-
-          # A JitPack library the original updated must be reviewed, and its hashes added to
-          # gradle/verification-metadata.xml, or the build fails. Main isn't touched until then.
           missing=""
           for dep in $(grep -oE 'com\.github\.(dessalines|jeziellago):[^:"]+:[^"]+' app/build.gradle.kts); do
             group=${dep%%:*}; rest=${dep#*:}; name=${rest%%:*}; version=${rest#*:}
@@ -44,8 +47,15 @@ jobs:
               || missing="$missing $dep"
           done
           if [ -n "$missing" ]; then
-            echo "::error::Not synced: the original updated JitPack libraries that aren't reviewed yet:$missing"
+            echo "::error::Unreviewed JitPack dependencies updated upstream:$missing"
             exit 1
           fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
 
-          git push origin main
+      - name: Verify formatting and unit tests
+        if: steps.merge.outputs.changed == 'true'
+        run: ./gradlew lintKotlin testDebugUnitTest
+
+      - name: Push synced main branch
+        if: steps.merge.outputs.changed == 'true'
+        run: git push origin main
