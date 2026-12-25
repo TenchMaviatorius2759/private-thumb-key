@@ -134,7 +134,10 @@ object SettingsBackupManager {
                     appVersion = payload.appVersion,
                     baseFieldCount = BACKUP_BASE_FIELD_COUNT,
                     plusFieldCount = BACKUP_PLUS_FIELD_COUNT,
-                    keyModificationsBytes = payload.appSettings.keyModifications.encodeToByteArray().size,
+                    keyModificationsBytes =
+                        payload.appSettings.keyModifications
+                            .encodeToByteArray()
+                            .size,
                     pinnedClipsCount = payload.pinnedClips.size,
                     payload = payload,
                     uri = uri,
@@ -192,7 +195,10 @@ object SettingsBackupManager {
             }
         val appVersion =
             runCatching {
-                context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+                context.packageManager
+                    .getPackageInfo(context.packageName, 0)
+                    .versionName
+                    .orEmpty()
             }.getOrDefault("")
         val plusSnapshot = PlusSettings.snapshot(context)
         return BackupPayload(
@@ -244,7 +250,10 @@ object SettingsBackupManager {
                 appVersion = payload.appVersion,
                 baseFieldCount = BACKUP_BASE_FIELD_COUNT,
                 plusFieldCount = BACKUP_PLUS_FIELD_COUNT,
-                keyModificationsBytes = payload.appSettings.keyModifications.encodeToByteArray().size,
+                keyModificationsBytes =
+                    payload.appSettings.keyModifications
+                        .encodeToByteArray()
+                        .size,
                 pinnedClipsCount = payload.pinnedClips.size,
                 payload = payload,
                 uri = uri,

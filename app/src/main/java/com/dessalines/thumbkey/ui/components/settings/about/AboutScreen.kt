@@ -37,7 +37,10 @@ fun AboutScreen(navController: NavController) {
     val ctx = LocalContext.current
     val version =
         runCatching {
-            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty()
+            ctx.packageManager
+                .getPackageInfo(ctx.packageName, 0)
+                .versionName
+                .orEmpty()
         }.getOrDefault("")
 
     val handwritingAttribution by produceState<List<String>?>(null) {
