@@ -46,8 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.dessalines.thumbkey.R
-import com.dessalines.thumbkey.ui.components.keyboard.entrySurface
 import com.dessalines.thumbkey.ui.components.keyboard.readableOn
+import com.dessalines.thumbkey.ui.components.settings.settingsSurface
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,7 +65,7 @@ fun <T> SearchableMultiSelectDialog(
     onConfirm: (Set<T>) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val surface = scheme.entrySurface()
+    val surface = scheme.settingsSurface()
     val ink = scheme.readableOn(surface.color, scheme.onSurface)
     val muted = scheme.readableOn(surface.color, scheme.onSurfaceVariant, minimum = 3.0)
 

@@ -54,7 +54,6 @@ import com.dessalines.thumbkey.db.BackupSourceKind
 import com.dessalines.thumbkey.db.ClipboardRepository
 import com.dessalines.thumbkey.db.SettingsBackupManager
 import com.dessalines.thumbkey.db.buildDefaultAppSettings
-import com.dessalines.thumbkey.ui.components.keyboard.entrySurface
 import com.dessalines.thumbkey.ui.components.keyboard.panel
 import com.dessalines.thumbkey.ui.components.keyboard.readableOn
 import com.dessalines.thumbkey.ui.components.settings.M3eCtaButton
@@ -66,6 +65,7 @@ import com.dessalines.thumbkey.ui.components.settings.M3eTone
 import com.dessalines.thumbkey.ui.components.settings.SegmentPosition
 import com.dessalines.thumbkey.ui.components.settings.SettingsM3eScaffold
 import com.dessalines.thumbkey.ui.components.settings.SettingsM3eSection
+import com.dessalines.thumbkey.ui.components.settings.settingsSurface
 import com.dessalines.thumbkey.utils.PlusSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -441,7 +441,7 @@ private fun BackupImportPreviewDialog(
     onConfirm: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val surface = scheme.entrySurface()
+    val surface = scheme.settingsSurface()
     val ink = scheme.readableOn(surface.color, scheme.onSurface)
     val muted = scheme.readableOn(surface.color, scheme.onSurfaceVariant, minimum = 3.0)
     val sourceLabel =
@@ -544,7 +544,7 @@ private fun BackupResetConfirmDialog(
     onConfirm: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val surface = scheme.entrySurface()
+    val surface = scheme.settingsSurface()
     val ink = scheme.readableOn(surface.color, scheme.onSurface)
     val muted = scheme.readableOn(surface.color, scheme.onSurfaceVariant, minimum = 3.0)
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -77,12 +79,13 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.dessalines.thumbkey.R
 import com.dessalines.thumbkey.ui.components.keyboard.ClipboardMotion
-import com.dessalines.thumbkey.ui.components.keyboard.ClipboardPalette
+import com.dessalines.thumbkey.ui.components.keyboard.TonedSurface
 import com.dessalines.thumbkey.ui.components.keyboard.clipboardPalette
-import com.dessalines.thumbkey.ui.components.keyboard.entrySurface
 import com.dessalines.thumbkey.ui.components.keyboard.errorChip
+import com.dessalines.thumbkey.ui.components.keyboard.mixWith
 import com.dessalines.thumbkey.ui.components.keyboard.panel
 import com.dessalines.thumbkey.ui.components.keyboard.readableOn
+import kotlin.math.abs
 
 enum class SegmentPosition {
     SINGLE,
@@ -98,6 +101,28 @@ enum class M3eTone {
     DANGER,
 }
 
+internal fun ColorScheme.settingsSurface(): TonedSurface {
+    val backdrop = panel()
+    val surfDelta = rgbDelta(surface, backdrop)
+    val variantDelta = rgbDelta(surfaceVariant, backdrop)
+    val fill =
+        when {
+            surface.alpha >= 0.9f && surfDelta in 0.06f..0.18f -> surface
+            surfaceVariant.alpha >= 0.9f && variantDelta in 0.06f..0.18f -> surfaceVariant
+            surfaceVariant.alpha >= 0.9f && variantDelta > 0.18f -> backdrop.mixWith(surfaceVariant, 0.36f)
+            surface.alpha >= 0.9f && surfDelta > 0.18f -> backdrop.mixWith(surface, 0.30f)
+            else -> backdrop.mixWith(onBackground, 0.07f)
+        }
+    val needsBorder = rgbDelta(fill, backdrop) < 0.06f || (backdrop.red < 0.02f && backdrop.green < 0.02f && backdrop.blue < 0.02f)
+    val border = if (needsBorder) outline.copy(alpha = 0.24f) else null
+    return TonedSurface(fill, border)
+}
+
+private fun rgbDelta(
+    a: Color,
+    b: Color,
+): Float = abs(a.red - b.red) + abs(a.green - b.green) + abs(a.blue - b.blue)
+
 @Composable
 fun SettingsM3eScaffold(
     title: String,
@@ -110,7 +135,7 @@ fun SettingsM3eScaffold(
 ) {
     val scheme = MaterialTheme.colorScheme
     val panel = scheme.panel()
-    val surface = scheme.entrySurface()
+    val surface = scheme.settingsSurface()
     val titleInk = scheme.readableOn(panel, scheme.onSurface)
     val activity = LocalActivity.current
     val scrollState = rememberScrollState()
@@ -233,7 +258,9 @@ fun SettingsHeroHeader(
 ) {
     val scheme = MaterialTheme.colorScheme
     val panel = scheme.panel()
-    val palette = scheme.clipboardPalette()
+    val surface = scheme.settingsSurface()
+    val badgeFill = surface.color.mixWith(scheme.primary, 0.20f)
+    val badgeInk = scheme.readableOn(badgeFill, scheme.primary, minimum = 3.0)
     val titleInk = scheme.readableOn(panel, scheme.onSurface)
     val mutedInk = scheme.readableOn(panel, scheme.onSurfaceVariant, minimum = 3.0)
 
@@ -250,14 +277,14 @@ fun SettingsHeroHeader(
                 Modifier
                     .size(74.dp)
                     .clip(CircleShape)
-                    .background(palette.selected),
+                    .background(badgeFill),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(36.dp),
-                tint = palette.onSelected,
+                modifier = Modifier.size(34.dp),
+                tint = badgeInk,
             )
         }
         Spacer(Modifier.height(4.dp))
@@ -329,7 +356,7 @@ fun M3eSegmentCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val surface = scheme.entrySurface()
+    val surface = scheme.settingsSurface()
     val ink = scheme.readableOn(surface.color, scheme.onSurface)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -406,8 +433,8 @@ fun M3eMonoPill(
     tone: M3eTone = M3eTone.NEUTRAL,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val palette = scheme.clipboardPalette()
-    val (bg, fg) = resolveToneColors(palette, scheme.entrySurface().color, scheme, tone)
+    val surfaceFill = scheme.settingsSurface().color
+    val (bg, fg) = resolveToneColors(surfaceFill, scheme, tone)
     Box(
         modifier =
             Modifier
@@ -441,7 +468,7 @@ fun M3eNavigationRow(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val fill = scheme.entrySurface().color
+    val fill = scheme.settingsSurface().color
     val titleInk = scheme.readableOn(fill, scheme.onSurface)
     val mutedInk = scheme.readableOn(fill, scheme.onSurfaceVariant, minimum = 3.0)
     val accentInk = scheme.readableOn(fill, scheme.primary, minimum = 3.0)
@@ -515,7 +542,7 @@ fun M3eSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val fill = scheme.entrySurface().color
+    val fill = scheme.settingsSurface().color
     val titleInk = scheme.readableOn(fill, scheme.onSurface)
     val mutedInk = scheme.readableOn(fill, scheme.onSurfaceVariant, minimum = 3.0)
 
@@ -573,7 +600,7 @@ fun M3eSliderRow(
     onValueChangeFinished: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val fill = scheme.entrySurface().color
+    val fill = scheme.settingsSurface().color
     val titleInk = scheme.readableOn(fill, scheme.onSurface)
     val mutedInk = scheme.readableOn(fill, scheme.onSurfaceVariant, minimum = 3.0)
     val displayTitle =
@@ -642,11 +669,15 @@ fun <T> M3eConnectedOptionRow(
     onSelect: (T) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val fill = scheme.entrySurface().color
+    val fill = scheme.settingsSurface().color
     val panel = scheme.panel()
     val titleInk = scheme.readableOn(fill, scheme.onSurface)
     val mutedInk = scheme.readableOn(fill, scheme.onSurfaceVariant, minimum = 3.0)
-    val accent = scheme.readableOn(fill, scheme.primary, minimum = 3.0)
+    val activeFill = fill.mixWith(scheme.primary, 0.24f)
+    val activeInk = scheme.readableOn(activeFill, scheme.onSurface)
+    val inactiveInk = scheme.readableOn(panel, scheme.onSurface)
+    val outlineColor = mutedInk.copy(alpha = 0.40f)
+    val pillShape = RoundedCornerShape(50)
 
     M3eSegmentCard(position = position, enabled = enabled) {
         Row(
@@ -677,30 +708,41 @@ fun <T> M3eConnectedOptionRow(
         }
         Spacer(Modifier.height(10.dp))
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .clip(pillShape)
+                    .border(1.dp, outlineColor, pillShape),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            options.forEach { option ->
+            options.forEachIndexed { index, option ->
                 val isSelected = option == selected
-                val borderColor by animateColorAsState(
-                    targetValue = if (isSelected) accent else mutedInk.copy(alpha = 0.25f),
+                val segBg by animateColorAsState(
+                    targetValue = if (isSelected) activeFill else panel,
                     animationSpec = ClipboardMotion.effectsColor(),
-                    label = "optBorder",
+                    label = "segBg",
                 )
-                val labelColor by animateColorAsState(
-                    targetValue = if (isSelected) accent else titleInk,
+                val segInk by animateColorAsState(
+                    targetValue = if (isSelected) activeInk else inactiveInk,
                     animationSpec = ClipboardMotion.effectsColor(),
-                    label = "optLabel",
+                    label = "segInk",
                 )
-                val shape = RoundedCornerShape(12.dp)
+                if (index > 0) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .width(1.dp)
+                                .fillMaxHeight()
+                                .background(outlineColor),
+                    )
+                }
                 Box(
                     modifier =
                         Modifier
                             .weight(1f)
-                            .height(40.dp)
-                            .clip(shape)
-                            .background(panel)
-                            .border(if (isSelected) 1.5.dp else 1.dp, borderColor, shape)
+                            .fillMaxHeight()
+                            .background(segBg)
                             .clickable(enabled = enabled, role = Role.RadioButton) { onSelect(option) }
                             .padding(horizontal = 6.dp),
                     contentAlignment = Alignment.Center,
@@ -709,7 +751,7 @@ fun <T> M3eConnectedOptionRow(
                         text = optionLabel(option),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = labelColor,
+                        color = segInk,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -752,7 +794,7 @@ fun <T> M3eChoiceDialogRow(
 
     if (open) {
         val scheme = MaterialTheme.colorScheme
-        val surface = scheme.entrySurface()
+        val surface = scheme.settingsSurface()
         val ink = scheme.readableOn(surface.color, scheme.onSurface)
         val muted = scheme.readableOn(surface.color, scheme.onSurfaceVariant, minimum = 3.0)
 
@@ -841,13 +883,26 @@ fun M3eCtaButton(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val palette = scheme.clipboardPalette()
+    val surfaceFill = scheme.settingsSurface().color
     val (bg, fg) =
         when (tone) {
-            M3eTone.PRIMARY -> palette.selected to palette.onSelected
-            M3eTone.TERTIARY -> palette.pin to palette.onPin
-            M3eTone.DANGER -> scheme.errorChip(scheme.panel())
-            M3eTone.NEUTRAL -> palette.control to palette.onControl
+            M3eTone.PRIMARY -> {
+                scheme.primary to scheme.readableOn(scheme.primary, scheme.onPrimary)
+            }
+
+            M3eTone.TERTIARY -> {
+                val fill = surfaceFill.mixWith(scheme.tertiary, 0.24f)
+                fill to scheme.readableOn(fill, scheme.onSurface)
+            }
+
+            M3eTone.DANGER -> {
+                scheme.errorChip(scheme.panel())
+            }
+
+            M3eTone.NEUTRAL -> {
+                val fill = surfaceFill.mixWith(scheme.onSurface, 0.09f)
+                fill to scheme.readableOn(fill, scheme.onSurface)
+            }
         }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -970,7 +1025,7 @@ fun KeyGeometryLivePreview(
 @Composable
 fun M3eTestSandboxCard() {
     val scheme = MaterialTheme.colorScheme
-    val surface = scheme.entrySurface()
+    val surface = scheme.settingsSurface()
     val ink = scheme.readableOn(surface.color, scheme.onSurface)
     val muted = scheme.readableOn(surface.color, scheme.onSurfaceVariant, minimum = 3.0)
     var text by remember { mutableStateOf("") }
@@ -1014,14 +1069,27 @@ fun M3eTestSandboxCard() {
 }
 
 private fun resolveToneColors(
-    palette: ClipboardPalette,
     surfaceFill: Color,
     scheme: ColorScheme,
     tone: M3eTone,
 ): Pair<Color, Color> =
     when (tone) {
-        M3eTone.PRIMARY -> palette.accent to palette.onAccent
-        M3eTone.TERTIARY -> palette.pin to palette.onPin
-        M3eTone.DANGER -> scheme.errorChip(surfaceFill)
-        M3eTone.NEUTRAL -> palette.control to palette.onControl
+        M3eTone.PRIMARY -> {
+            val fill = surfaceFill.mixWith(scheme.primary, 0.16f)
+            fill to scheme.readableOn(fill, scheme.primary, minimum = 3.0)
+        }
+
+        M3eTone.TERTIARY -> {
+            val fill = surfaceFill.mixWith(scheme.tertiary, 0.16f)
+            fill to scheme.readableOn(fill, scheme.tertiary, minimum = 3.0)
+        }
+
+        M3eTone.DANGER -> {
+            scheme.errorChip(surfaceFill)
+        }
+
+        M3eTone.NEUTRAL -> {
+            val fill = surfaceFill.mixWith(scheme.onSurface, 0.08f)
+            fill to scheme.readableOn(fill, scheme.onSurfaceVariant, minimum = 3.0)
+        }
     }
