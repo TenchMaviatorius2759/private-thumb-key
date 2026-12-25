@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -37,12 +38,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.KeyboardAlt
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -52,10 +57,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +68,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -113,7 +119,9 @@ internal fun ColorScheme.settingsSurface(): TonedSurface {
             surface.alpha >= 0.9f && surfDelta > 0.18f -> backdrop.mixWith(surface, 0.30f)
             else -> backdrop.mixWith(onBackground, 0.07f)
         }
-    val needsBorder = rgbDelta(fill, backdrop) < 0.06f || (backdrop.red < 0.02f && backdrop.green < 0.02f && backdrop.blue < 0.02f)
+    val needsBorder =
+        rgbDelta(fill, backdrop) < 0.06f ||
+            (backdrop.red < 0.02f && backdrop.green < 0.02f && backdrop.blue < 0.02f)
     val border = if (needsBorder) outline.copy(alpha = 0.24f) else null
     return TonedSurface(fill, border)
 }
@@ -128,9 +136,11 @@ fun SettingsM3eScaffold(
     title: String,
     navController: NavController,
     showBack: Boolean = true,
+    showTestFab: Boolean = false,
     statusBadge: String? = null,
     statusBadgeActive: Boolean = true,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    pinnedHeader: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -139,10 +149,16 @@ fun SettingsM3eScaffold(
     val titleInk = scheme.readableOn(panel, scheme.onSurface)
     val activity = LocalActivity.current
     val scrollState = rememberScrollState()
+    var showTestDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = panel,
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            if (showTestFab) {
+                SettingsTestKeyboardFab(onClick = { showTestDialog = true })
+            }
+        },
         topBar = {
             if (showBack || title.isNotBlank()) {
                 Row(
@@ -194,13 +210,176 @@ fun SettingsM3eScaffold(
                 Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .verticalScroll(scrollState)
-                    .imePadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-            content = content,
+                    .imePadding(),
+        ) {
+            if (pinnedHeader != null) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .background(panel)
+                            .padding(start = 14.dp, top = 4.dp, end = 14.dp, bottom = 10.dp),
+                ) {
+                    pinnedHeader()
+                }
+            }
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(scrollState)
+                        .navigationBarsPadding()
+                        .padding(
+                            start = 14.dp,
+                            top = if (pinnedHeader != null) 4.dp else 8.dp,
+                            end = 14.dp,
+                            bottom = if (showTestFab) 88.dp else 14.dp,
+                        ),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+                content = content,
+            )
+        }
+    }
+
+    if (showTestDialog) {
+        SettingsTestKeyboardDialog(onDismiss = { showTestDialog = false })
+    }
+}
+
+@Composable
+private fun SettingsTestKeyboardFab(onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val surfaceFill = scheme.settingsSurface().color
+    val container = surfaceFill.mixWith(scheme.primary, 0.30f)
+    val ink = scheme.readableOn(container, scheme.primary, minimum = 3.0)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = ClipboardMotion.spatialFloat(),
+        label = "testFabScale",
+    )
+    val corner by animateDpAsState(
+        targetValue = if (pressed) 28.dp else 18.dp,
+        animationSpec = ClipboardMotion.spatialDp(),
+        label = "testFabCorner",
+    )
+    val shape = RoundedCornerShape(corner)
+
+    Box(
+        modifier =
+            Modifier
+                .navigationBarsPadding()
+                .size(56.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }.clip(shape)
+                .background(container)
+                .border(1.dp, ink.copy(alpha = 0.24f), shape)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = ripple(color = ink),
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Keyboard,
+            contentDescription = stringResource(R.string.test_out_thumbkey),
+            modifier = Modifier.size(24.dp),
+            tint = ink,
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsTestKeyboardDialog(onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val surface = scheme.settingsSurface()
+    val ink = scheme.readableOn(surface.color, scheme.onSurface)
+    val muted = scheme.readableOn(surface.color, scheme.onSurfaceVariant, minimum = 3.0)
+    var text by remember { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+
+    BasicAlertDialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = surface.color,
+            contentColor = ink,
+            border = surface.border?.let { BorderStroke(1.dp, it) },
+            tonalElevation = 6.dp,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Keyboard,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = scheme.readableOn(surface.color, scheme.primary, minimum = 3.0),
+                    )
+                    Text(
+                        text = stringResource(R.string.test_out_thumbkey),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ink,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                OutlinedTextField(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
+                    value = text,
+                    onValueChange = { text = it },
+                    shape = RoundedCornerShape(16.dp),
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.test_out_thumbkey),
+                            color = muted,
+                        )
+                    },
+                    trailingIcon =
+                        if (text.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { text = "" }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = null,
+                                    )
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -255,6 +434,8 @@ fun SettingsHeroHeader(
     title: String,
     version: String,
     icon: ImageVector = Icons.Outlined.KeyboardAlt,
+    hint: String? = null,
+    onClick: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val panel = scheme.panel()
@@ -263,12 +444,35 @@ fun SettingsHeroHeader(
     val badgeInk = scheme.readableOn(badgeFill, scheme.primary, minimum = 3.0)
     val titleInk = scheme.readableOn(panel, scheme.onSurface)
     val mutedInk = scheme.readableOn(panel, scheme.onSurfaceVariant, minimum = 3.0)
+    val accentInk = scheme.readableOn(panel, scheme.primary, minimum = 3.0)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (onClick != null && pressed) 0.96f else 1f,
+        animationSpec = ClipboardMotion.spatialFloat(),
+        label = "heroScale",
+    )
 
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 6.dp),
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }.clip(RoundedCornerShape(24.dp))
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(
+                            interactionSource = interaction,
+                            indication = ripple(color = titleInk),
+                            role = Role.Button,
+                            onClick = onClick,
+                        )
+                    } else {
+                        Modifier
+                    },
+                ).padding(vertical = 10.dp, horizontal = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -294,11 +498,28 @@ fun SettingsHeroHeader(
             fontWeight = FontWeight.SemiBold,
             color = titleInk,
         )
-        Text(
-            text = version,
-            style = MaterialTheme.typography.bodyMedium,
-            color = mutedInk,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = version,
+                style = MaterialTheme.typography.bodyMedium,
+                color = mutedInk,
+            )
+            if (!hint.isNullOrBlank()) {
+                Text(
+                    text = "·",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = mutedInk,
+                )
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = accentInk,
+                )
+            }
+        }
     }
 }
 
@@ -327,8 +548,9 @@ fun SettingsM3eSection(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
                 color = accent,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             if (meta != null) {
                 Text(
@@ -458,6 +680,7 @@ fun M3eMonoPill(
 fun M3eNavigationRow(
     title: String,
     subtitle: String? = null,
+    accentSubtitle: String? = null,
     icon: ImageVector,
     iconTone: M3eTone = M3eTone.NEUTRAL,
     badgeText: String? = null,
@@ -501,12 +724,21 @@ fun M3eNavigationRow(
                     style = MaterialTheme.typography.bodyLarge,
                     color = titleInk,
                 )
+                if (!accentSubtitle.isNullOrBlank()) {
+                    Text(
+                        text = accentSubtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = accentInk,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = mutedInk,
-                        maxLines = 2,
+                        maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -627,7 +859,7 @@ fun M3eSliderRow(
                 text = displayTitle,
                 style = MaterialTheme.typography.bodyLarge,
                 color = titleInk,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
@@ -664,6 +896,7 @@ fun <T> M3eConnectedOptionRow(
     options: List<T>,
     selected: T,
     optionLabel: @Composable (T) -> String,
+    optionIcon: ((T) -> ImageVector)? = null,
     enabled: Boolean = true,
     position: SegmentPosition = SegmentPosition.SINGLE,
     onSelect: (T) -> Unit,
@@ -673,6 +906,7 @@ fun <T> M3eConnectedOptionRow(
     val panel = scheme.panel()
     val titleInk = scheme.readableOn(fill, scheme.onSurface)
     val mutedInk = scheme.readableOn(fill, scheme.onSurfaceVariant, minimum = 3.0)
+    val accentInk = scheme.readableOn(fill, scheme.primary, minimum = 3.0)
     val activeFill = fill.mixWith(scheme.primary, 0.24f)
     val activeInk = scheme.readableOn(activeFill, scheme.onSurface)
     val inactiveInk = scheme.readableOn(panel, scheme.onSurface)
@@ -705,13 +939,22 @@ fun <T> M3eConnectedOptionRow(
                     )
                 }
             }
+            if (optionIcon != null) {
+                Text(
+                    text = optionLabel(selected),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = accentInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Spacer(Modifier.height(10.dp))
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(40.dp)
+                    .height(42.dp)
                     .clip(pillShape)
                     .border(1.dp, outlineColor, pillShape),
             verticalAlignment = Alignment.CenterVertically,
@@ -747,14 +990,24 @@ fun <T> M3eConnectedOptionRow(
                             .padding(horizontal = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = optionLabel(option),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = segInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (optionIcon != null) {
+                        Icon(
+                            imageVector = optionIcon(option),
+                            contentDescription = optionLabel(option),
+                            modifier = Modifier.size(20.dp),
+                            tint = segInk,
+                        )
+                    } else {
+                        Text(
+                            text = optionLabel(option),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = segInk,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -778,17 +1031,19 @@ fun <T> M3eChoiceDialogRow(
 ) {
     var open by remember { mutableStateOf(false) }
     val selectedLabel = optionLabel(selected)
+    val placeBelow = selectedLabel.length > 16 || !subtitle.isNullOrBlank()
 
     M3eNavigationRow(
         title = title,
         subtitle = subtitle,
+        accentSubtitle = if (placeBelow) selectedLabel else null,
         icon = icon,
         iconTone = iconTone,
-        badgeText = selectedLabel,
+        badgeText = if (placeBelow) null else selectedLabel,
         badgeTone = M3eTone.PRIMARY,
         position = position,
         enabled = enabled,
-        showChevron = false,
+        showChevron = placeBelow,
         onClick = { open = true },
     )
 
@@ -915,7 +1170,7 @@ fun M3eCtaButton(
     Row(
         modifier =
             modifier
-                .height(46.dp)
+                .heightIn(min = 46.dp)
                 .alpha(if (enabled) 1f else 0.45f)
                 .graphicsLayer {
                     scaleX = scale
@@ -928,7 +1183,7 @@ fun M3eCtaButton(
                     enabled = enabled,
                     role = Role.Button,
                     onClick = onClick,
-                ).padding(horizontal = 16.dp),
+                ).padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -943,7 +1198,8 @@ fun M3eCtaButton(
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = fg,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -985,7 +1241,7 @@ fun KeyGeometryLivePreview(
                         Box(
                             modifier =
                                 Modifier
-                                    .size(width = 52.dp, height = 44.dp)
+                                    .size(width = 48.dp, height = 38.dp)
                                     .clip(tileShape)
                                     .background(tileFill)
                                     .then(
@@ -1002,13 +1258,13 @@ fun KeyGeometryLivePreview(
                                     fontSize = 9.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = tileInk.copy(alpha = 0.72f),
-                                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 5.dp),
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 4.dp),
                                 )
                             }
                             if (!hideLetters) {
                                 Text(
                                     text = letter,
-                                    fontSize = 15.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = tileInk,
                                     modifier = Modifier.align(Alignment.Center),
@@ -1018,52 +1274,6 @@ fun KeyGeometryLivePreview(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun M3eTestSandboxCard() {
-    val scheme = MaterialTheme.colorScheme
-    val surface = scheme.settingsSurface()
-    val ink = scheme.readableOn(surface.color, scheme.onSurface)
-    val muted = scheme.readableOn(surface.color, scheme.onSurfaceVariant, minimum = 3.0)
-    var text by remember { mutableStateOf("") }
-
-    M3eSegmentCard(position = SegmentPosition.SINGLE) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.KeyboardAlt,
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-                tint = muted,
-            )
-            TextField(
-                modifier = Modifier.weight(1f),
-                value = text,
-                onValueChange = { text = it },
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.test_out_thumbkey),
-                        color = muted,
-                    )
-                },
-                colors =
-                    TextFieldDefaults.colors(
-                        focusedTextColor = ink,
-                        unfocusedTextColor = ink,
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        disabledContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                    ),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            )
         }
     }
 }

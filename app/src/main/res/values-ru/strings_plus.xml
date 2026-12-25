@@ -72,7 +72,6 @@
     <string name="settings_section_gestures">Свайп-возврат и круговые жесты</string>
     <string name="settings_section_ime">Переключение клавиатур</string>
     <string name="settings_section_clip_storage">История и хранение</string>
-    <string name="settings_section_clip_interface">Интерфейс M3E</string>
     <string name="settings_section_clip_privacy">Приватность и защита</string>
     <string name="settings_section_backup_scope">Состав резервной копии</string>
     <string name="settings_section_backup_actions">Экспорт и импорт</string>

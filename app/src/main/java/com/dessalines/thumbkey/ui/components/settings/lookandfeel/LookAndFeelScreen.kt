@@ -1,6 +1,9 @@
 package com.dessalines.thumbkey.ui.components.settings.lookandfeel
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AlignHorizontalCenter
+import androidx.compose.material.icons.outlined.AlignHorizontalLeft
+import androidx.compose.material.icons.outlined.AlignHorizontalRight
 import androidx.compose.material.icons.outlined.Animation
 import androidx.compose.material.icons.outlined.BorderBottom
 import androidx.compose.material.icons.outlined.BorderOuter
@@ -17,9 +20,11 @@ import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.Padding
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.RoundedCorner
 import androidx.compose.material.icons.outlined.VerticalAlignTop
 import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material.icons.outlined.ViewColumn
 import androidx.compose.material.icons.outlined.ViewDay
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.WebAssetOff
@@ -30,6 +35,7 @@ import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import com.dessalines.thumbkey.R
@@ -69,7 +75,6 @@ import com.dessalines.thumbkey.ui.components.settings.M3eChoiceDialogRow
 import com.dessalines.thumbkey.ui.components.settings.M3eConnectedOptionRow
 import com.dessalines.thumbkey.ui.components.settings.M3eSliderRow
 import com.dessalines.thumbkey.ui.components.settings.M3eSwitchRow
-import com.dessalines.thumbkey.ui.components.settings.M3eTestSandboxCard
 import com.dessalines.thumbkey.ui.components.settings.M3eTone
 import com.dessalines.thumbkey.ui.components.settings.SegmentPosition
 import com.dessalines.thumbkey.ui.components.settings.SettingsM3eScaffold
@@ -187,15 +192,18 @@ fun LookAndFeelScreen(
     SettingsM3eScaffold(
         title = stringResource(R.string.look_and_feel),
         navController = navController,
+        showTestFab = true,
+        pinnedHeader = {
+            KeyGeometryLivePreview(
+                keyRadius = keyRadiusSliderState.toInt(),
+                keyPadding = keyPaddingSliderState.toInt(),
+                keyBorderWidth = keyBorderWidthSliderState.toInt(),
+                keyboardOpacity = keyboardOpacitySliderState.roundToInt(),
+                hideLetters = hideLettersState,
+                hideSymbols = hideSymbolsState,
+            )
+        },
     ) {
-        KeyGeometryLivePreview(
-            keyRadius = keyRadiusSliderState.toInt(),
-            keyPadding = keyPaddingSliderState.toInt(),
-            keyBorderWidth = keyBorderWidthSliderState.toInt(),
-            keyboardOpacity = keyboardOpacitySliderState.roundToInt(),
-            hideLetters = hideLettersState,
-            hideSymbols = hideSymbolsState,
-        )
 
         SettingsM3eSection(
             title = stringResource(R.string.settings_section_appearance),
@@ -264,6 +272,7 @@ fun LookAndFeelScreen(
                 options = KeyboardPosition.entries,
                 selected = positionState,
                 optionLabel = { stringResource(it.resId) },
+                optionIcon = ::positionIcon,
                 position = SegmentPosition.TOP,
                 onSelect = {
                     positionState = it
@@ -571,7 +580,14 @@ fun LookAndFeelScreen(
                 },
             )
         }
-
-        M3eTestSandboxCard()
     }
 }
+
+private fun positionIcon(position: KeyboardPosition): ImageVector =
+    when (position) {
+        KeyboardPosition.Center -> Icons.Outlined.AlignHorizontalCenter
+        KeyboardPosition.Right -> Icons.Outlined.AlignHorizontalRight
+        KeyboardPosition.Left -> Icons.Outlined.AlignHorizontalLeft
+        KeyboardPosition.Dual -> Icons.Outlined.ViewColumn
+        KeyboardPosition.Floating -> Icons.Outlined.PictureInPictureAlt
+    }

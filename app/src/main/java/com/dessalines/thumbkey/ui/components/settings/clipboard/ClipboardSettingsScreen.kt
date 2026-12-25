@@ -198,25 +198,20 @@ fun ClipboardSettingsScreen(
                 valueRange = MIN_CLIPBOARD_MAX_SIZE.toFloat()..MAX_CLIPBOARD_MAX_SIZE.toFloat(),
                 valueBadge = clipboardMaxSizeSliderState.toInt().toString(),
                 enabled = clipboardHistoryEnabledState && clipboardSizeLimitEnabledState,
-                position = SegmentPosition.BOTTOM,
+                position = SegmentPosition.MIDDLE,
                 onValueChange = { clipboardMaxSizeSliderState = it },
                 onValueChangeFinished = {
                     clipboardMaxSizeState = clipboardMaxSizeSliderState
                     updateClipboardSettings()
                 },
             )
-        }
-
-        SettingsM3eSection(
-            title = stringResource(R.string.settings_section_clip_interface),
-        ) {
             M3eSwitchRow(
                 title = stringResource(R.string.clipboard_show_character_count),
                 subtitle = stringResource(R.string.clipboard_show_character_count_description),
                 icon = Icons.Outlined.Numbers,
                 checked = clipboardShowCharacterCountState,
                 enabled = clipboardHistoryEnabledState,
-                position = SegmentPosition.TOP,
+                position = SegmentPosition.MIDDLE,
                 onCheckedChange = {
                     clipboardShowCharacterCountState = it
                     updateClipboardSettings()

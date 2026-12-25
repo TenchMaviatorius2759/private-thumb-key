@@ -33,15 +33,6 @@ fun SetupScreen(
         title = stringResource(R.string.setup_thumbkey),
         navController = navController,
         showBack = false,
-        statusBadge =
-            stringResource(
-                if (thumbkeyEnabled && thumbkeySelected) {
-                    R.string.settings_status_active
-                } else {
-                    R.string.settings_status_setup
-                },
-            ),
-        statusBadgeActive = thumbkeyEnabled && thumbkeySelected,
     ) {
         SettingsM3eSection(
             title = stringResource(R.string.setup),
@@ -50,9 +41,6 @@ fun SetupScreen(
                 M3eNavigationRow(
                     title = stringResource(R.string.enable_thumbkey),
                     icon = Icons.Outlined.Settings,
-                    iconTone = M3eTone.PRIMARY,
-                    badgeText = "01",
-                    badgeTone = M3eTone.PRIMARY,
                     position = if (thumbkeySelected) SegmentPosition.SINGLE else SegmentPosition.TOP,
                     onClick = { ctx.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
                 )
@@ -61,9 +49,6 @@ fun SetupScreen(
                 M3eNavigationRow(
                     title = stringResource(R.string.select_thumbkey),
                     icon = Icons.Outlined.KeyboardAlt,
-                    iconTone = M3eTone.TERTIARY,
-                    badgeText = "02",
-                    badgeTone = M3eTone.TERTIARY,
                     position = if (thumbkeyEnabled) SegmentPosition.SINGLE else SegmentPosition.BOTTOM,
                     onClick = { inputMethodManager.showInputMethodPicker() },
                 )

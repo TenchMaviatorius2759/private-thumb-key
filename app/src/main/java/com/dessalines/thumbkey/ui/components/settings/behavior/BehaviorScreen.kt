@@ -42,10 +42,8 @@ import com.dessalines.thumbkey.db.DEFAULT_SPACEBAR_MULTITAPS
 import com.dessalines.thumbkey.db.DEFAULT_SWITCH_IME_MODE
 import com.dessalines.thumbkey.db.DEFAULT_SWITCH_TO_LETTERS_AFTER_SPACE
 import com.dessalines.thumbkey.ui.components.settings.M3eChoiceDialogRow
-import com.dessalines.thumbkey.ui.components.settings.M3eConnectedOptionRow
 import com.dessalines.thumbkey.ui.components.settings.M3eSliderRow
 import com.dessalines.thumbkey.ui.components.settings.M3eSwitchRow
-import com.dessalines.thumbkey.ui.components.settings.M3eTestSandboxCard
 import com.dessalines.thumbkey.ui.components.settings.M3eTone
 import com.dessalines.thumbkey.ui.components.settings.SegmentPosition
 import com.dessalines.thumbkey.ui.components.settings.SettingsM3eScaffold
@@ -133,6 +131,7 @@ fun BehaviorScreen(
     SettingsM3eScaffold(
         title = stringResource(R.string.behavior),
         navController = navController,
+        showTestFab = true,
     ) {
         SettingsM3eSection(
             title = stringResource(R.string.settings_section_typing),
@@ -290,7 +289,7 @@ fun BehaviorScreen(
                     updateBehavior()
                 },
             )
-            M3eConnectedOptionRow(
+            M3eChoiceDialogRow(
                 title = stringResource(R.string.clockwise_drag_action),
                 icon = Icons.AutoMirrored.Outlined.RotateRight,
                 options = CircularDragAction.entries,
@@ -303,7 +302,7 @@ fun BehaviorScreen(
                     updateBehavior()
                 },
             )
-            M3eConnectedOptionRow(
+            M3eChoiceDialogRow(
                 title = stringResource(R.string.counterclockwise_drag_action),
                 icon = Icons.AutoMirrored.Outlined.RotateLeft,
                 options = CircularDragAction.entries,
@@ -332,7 +331,7 @@ fun BehaviorScreen(
         SettingsM3eSection(
             title = stringResource(R.string.settings_section_ime),
         ) {
-            M3eConnectedOptionRow(
+            M3eChoiceDialogRow(
                 title = stringResource(R.string.ime_switch_mode),
                 icon = Icons.Outlined.Keyboard,
                 options = ImeSwitchMode.entries,
@@ -345,8 +344,6 @@ fun BehaviorScreen(
                 },
             )
         }
-
-        M3eTestSandboxCard()
     }
 }
 

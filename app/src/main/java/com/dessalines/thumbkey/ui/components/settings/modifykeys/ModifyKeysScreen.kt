@@ -34,7 +34,6 @@ import com.dessalines.thumbkey.db.DEFAULT_KEY_MODIFICATIONS
 import com.dessalines.thumbkey.db.KeyModificationsUpdate
 import com.dessalines.thumbkey.ui.components.settings.M3eNavigationRow
 import com.dessalines.thumbkey.ui.components.settings.M3eSegmentCard
-import com.dessalines.thumbkey.ui.components.settings.M3eTestSandboxCard
 import com.dessalines.thumbkey.ui.components.settings.M3eTone
 import com.dessalines.thumbkey.ui.components.settings.SegmentPosition
 import com.dessalines.thumbkey.ui.components.settings.SettingsM3eScaffold
@@ -94,6 +93,7 @@ fun ModifyKeysScreen(
     SettingsM3eScaffold(
         title = stringResource(R.string.modify_keys),
         navController = navController,
+        showTestFab = true,
         statusBadge = statusText,
         statusBadgeActive = keyModificationsError.value == null,
     ) {
@@ -147,7 +147,5 @@ fun ModifyKeysScreen(
                 }
             }
         }
-
-        M3eTestSandboxCard()
     }
 }

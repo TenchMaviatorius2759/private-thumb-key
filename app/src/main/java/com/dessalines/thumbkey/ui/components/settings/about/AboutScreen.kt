@@ -2,6 +2,7 @@ package com.dessalines.thumbkey.ui.components.settings.about
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.automirrored.outlined.HelpCenter
 import androidx.compose.material.icons.outlined.AttachMoney
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Code
@@ -17,8 +18,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import com.dessalines.thumbkey.R
 import com.dessalines.thumbkey.ui.components.settings.M3eNavigationRow
-import com.dessalines.thumbkey.ui.components.settings.M3eTone
 import com.dessalines.thumbkey.ui.components.settings.SegmentPosition
+import com.dessalines.thumbkey.ui.components.settings.SettingsHeroHeader
 import com.dessalines.thumbkey.ui.components.settings.SettingsM3eScaffold
 import com.dessalines.thumbkey.ui.components.settings.SettingsM3eSection
 import com.dessalines.thumbkey.utils.SketchRecognizer
@@ -51,17 +52,28 @@ fun AboutScreen(navController: NavController) {
         title = stringResource(R.string.about),
         navController = navController,
     ) {
+        SettingsHeroHeader(
+            title = stringResource(R.string.app_name),
+            version = version,
+        )
+
         SettingsM3eSection(
             title = stringResource(R.string.releases),
         ) {
             M3eNavigationRow(
+                title = stringResource(R.string.user_guide),
+                subtitle = stringResource(R.string.settings_guide_subtitle),
+                icon = Icons.AutoMirrored.Outlined.HelpCenter,
+                badgeText = "FAQ",
+                position = SegmentPosition.TOP,
+                onClick = { openLink(USER_GUIDE_URL, ctx) },
+            )
+            M3eNavigationRow(
                 title = stringResource(R.string.whats_new),
                 subtitle = stringResource(R.string.version, version),
                 icon = Icons.Outlined.NewReleases,
-                iconTone = M3eTone.PRIMARY,
                 badgeText = version.substringBefore('-'),
-                badgeTone = M3eTone.PRIMARY,
-                position = SegmentPosition.SINGLE,
+                position = SegmentPosition.BOTTOM,
                 onClick = { openLink("$FORK_GITHUB_URL/releases", ctx) },
             )
         }
@@ -84,7 +96,6 @@ fun AboutScreen(navController: NavController) {
             M3eNavigationRow(
                 title = stringResource(R.string.donate_to_thumbkey),
                 icon = Icons.Outlined.AttachMoney,
-                iconTone = M3eTone.TERTIARY,
                 position = SegmentPosition.BOTTOM,
                 onClick = { openLink(DONATE_URL, ctx) },
             )
@@ -114,7 +125,6 @@ fun AboutScreen(navController: NavController) {
                 title = stringResource(R.string.source_code),
                 subtitle = stringResource(R.string.source_code_subtitle),
                 icon = Icons.Outlined.Code,
-                iconTone = M3eTone.PRIMARY,
                 badgeText = "GitHub",
                 position = SegmentPosition.TOP,
                 onClick = { openLink(FORK_GITHUB_URL, ctx) },
