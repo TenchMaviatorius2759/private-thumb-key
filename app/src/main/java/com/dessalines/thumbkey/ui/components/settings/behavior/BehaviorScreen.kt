@@ -48,8 +48,8 @@ import com.dessalines.thumbkey.ui.components.settings.M3eSwitchRow
 import com.dessalines.thumbkey.ui.components.settings.M3eTestSandboxCard
 import com.dessalines.thumbkey.ui.components.settings.M3eTone
 import com.dessalines.thumbkey.ui.components.settings.SegmentPosition
+import com.dessalines.thumbkey.ui.components.settings.SettingsM3eAccordionSection
 import com.dessalines.thumbkey.ui.components.settings.SettingsM3eScaffold
-import com.dessalines.thumbkey.ui.components.settings.SettingsM3eSection
 import com.dessalines.thumbkey.utils.CircularDragAction
 import com.dessalines.thumbkey.utils.CursorAccelerationMode
 import com.dessalines.thumbkey.utils.ImeSwitchMode
@@ -135,9 +135,11 @@ fun BehaviorScreen(
         subtitle = "SWIPE ${minSwipeLengthSliderState.toInt()} · SLIDE ${slideSensitivitySliderState.toInt()}",
         navController = navController,
     ) {
-        SettingsM3eSection(
+        SettingsM3eAccordionSection(
             index = "01",
             title = stringResource(R.string.settings_section_typing),
+            summary = "${minSwipeLengthSliderState.toInt()} px",
+            initiallyExpanded = true,
         ) {
             M3eSwitchRow(
                 title = stringResource(R.string.auto_capitalize),
@@ -186,10 +188,16 @@ fun BehaviorScreen(
             )
         }
 
-        SettingsM3eSection(
+        SettingsM3eAccordionSection(
             index = "02",
             title = stringResource(R.string.settings_section_sliding),
-            meta = if (slideEnabledState) slideCursorMovementModeState.name else stringResource(R.string.settings_off_short),
+            summary =
+                if (slideEnabledState) {
+                    slideCursorMovementModeState.name
+                } else {
+                    stringResource(R.string.settings_off_short)
+                },
+            initiallyExpanded = true,
         ) {
             M3eSwitchRow(
                 title = stringResource(R.string.slide_enable),
@@ -273,9 +281,10 @@ fun BehaviorScreen(
             )
         }
 
-        SettingsM3eSection(
+        SettingsM3eAccordionSection(
             index = "03",
             title = stringResource(R.string.settings_section_gestures),
+            summary = if (circularDragEnabledState) "360°" else stringResource(R.string.settings_off_short),
         ) {
             M3eSwitchRow(
                 title = stringResource(R.string.drag_return_enable),
@@ -336,9 +345,10 @@ fun BehaviorScreen(
             )
         }
 
-        SettingsM3eSection(
+        SettingsM3eAccordionSection(
             index = "04",
             title = stringResource(R.string.settings_section_ime),
+            summary = stringResource(switchImeModeState.resId),
         ) {
             M3eConnectedOptionRow(
                 title = stringResource(R.string.ime_switch_mode),

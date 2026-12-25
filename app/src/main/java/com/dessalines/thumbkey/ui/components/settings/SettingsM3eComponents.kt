@@ -1,9 +1,16 @@
 package com.dessalines.thumbkey.ui.components.settings
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -28,7 +36,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +44,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.KeyboardAlt
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ColorScheme
@@ -60,6 +68,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -874,116 +883,244 @@ fun M3eCtaButton(
 }
 
 @Composable
-fun M3eTelemetryCard(
-    imeActive: Boolean,
-    packageName: String,
-    layoutsMetric: String,
-    clipboardMetric: String,
-    geometryMetric: String,
-    onClick: (() -> Unit)? = null,
+fun M3eBentoTile(
+    title: String,
+    spec: String,
+    badge: String,
+    icon: ImageVector,
+    iconTone: M3eTone = M3eTone.NEUTRAL,
+    badgeTone: M3eTone = M3eTone.NEUTRAL,
+    accented: Boolean = false,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val panel = scheme.panel()
     val surface = scheme.entrySurface()
     val palette = scheme.clipboardPalette()
-    val ink = scheme.readableOn(surface.color, scheme.onSurface)
-    val muted = scheme.readableOn(panel, scheme.onSurfaceVariant, minimum = 3.0)
-    val metricInk = scheme.readableOn(panel, scheme.onSurface)
-    val dotColor = if (imeActive) palette.onPin else scheme.error
+    val fill = if (accented) palette.selected else surface.color
+    val borderColor = if (accented) null else surface.border
+    val titleInk = if (accented) palette.onSelected else scheme.readableOn(fill, scheme.onSurface)
+    val specInk =
+        if (accented) {
+            palette.onSelected.copy(alpha = 0.80f)
+        } else {
+            scheme.readableOn(fill, scheme.onSurfaceVariant, minimum = 3.0)
+        }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = ClipboardMotion.spatialFloat(),
+        label = "bentoScale",
+    )
+    val corner by animateDpAsState(
+        targetValue = if (pressed) 16.dp else 22.dp,
+        animationSpec = ClipboardMotion.spatialDp(),
+        label = "bentoCorner",
+    )
+    val shape = RoundedCornerShape(corner)
 
-    M3eSegmentCard(position = SegmentPosition.SINGLE, onClick = onClick) {
+    Column(
+        modifier =
+            modifier
+                .heightIn(min = 114.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }.clip(shape)
+                .background(fill)
+                .then(
+                    if (borderColor != null) {
+                        Modifier.border(1.dp, borderColor, shape)
+                    } else {
+                        Modifier
+                    },
+                ).clickable(
+                    interactionSource = interaction,
+                    indication = ripple(color = titleInk),
+                    role = Role.Button,
+                    onClick = onClick,
+                ).padding(14.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            if (accented) {
                 Box(
                     modifier =
                         Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(dotColor),
-                )
-                Text(
-                    text = stringResource(R.string.settings_status_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = ink,
-                )
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(titleInk.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp),
+                        tint = titleInk,
+                    )
+                }
+                Box(
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(titleInk.copy(alpha = 0.16f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold,
+                        color = titleInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                M3eIconBadge(icon = icon, tone = iconTone)
+                M3eMonoPill(text = badge, tone = badgeTone)
             }
-            M3eMonoPill(text = packageName, tone = M3eTone.PRIMARY)
         }
         Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            TelemetryCell(
-                label = stringResource(R.string.settings_metric_layouts),
-                value = layoutsMetric,
-                background = panel,
-                labelColor = muted,
-                valueColor = metricInk,
-                modifier = Modifier.weight(1f),
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = titleInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            TelemetryCell(
-                label = stringResource(R.string.settings_metric_clipboard),
-                value = clipboardMetric,
-                background = panel,
-                labelColor = muted,
-                valueColor = metricInk,
-                modifier = Modifier.weight(1f),
-            )
-            TelemetryCell(
-                label = stringResource(R.string.settings_metric_geometry),
-                value = geometryMetric,
-                background = panel,
-                labelColor = muted,
-                valueColor = metricInk,
-                modifier = Modifier.weight(1f),
+            Text(
+                text = spec,
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                color = specInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
 @Composable
-private fun TelemetryCell(
-    label: String,
-    value: String,
-    background: Color,
-    labelColor: Color,
-    valueColor: Color,
-    modifier: Modifier = Modifier,
+fun SettingsM3eAccordionSection(
+    index: String,
+    title: String,
+    summary: String? = null,
+    initiallyExpanded: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val surface = scheme.entrySurface()
+    val accent = scheme.readableOn(surface.color, scheme.primary, minimum = 3.0)
+    val ink = scheme.readableOn(surface.color, scheme.onSurface)
+    var expanded by rememberSaveable(index, title) { mutableStateOf(initiallyExpanded) }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.985f else 1f,
+        animationSpec = ClipboardMotion.spatialFloat(),
+        label = "accordionScale",
+    )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = ClipboardMotion.spatialFloat(),
+        label = "accordionChevron",
+    )
+    val headerShape = RoundedCornerShape(if (expanded) 18.dp else 20.dp)
+
     Column(
-        modifier =
-            modifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(background)
-                .padding(horizontal = 9.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            text = label.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            fontSize = 10.sp,
-            color = labelColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelMedium,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-            color = valueColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }.clip(headerShape)
+                    .background(surface.color)
+                    .then(
+                        if (surface.border != null) {
+                            Modifier.border(1.dp, surface.border, headerShape)
+                        } else {
+                            Modifier
+                        },
+                    ).clickable(
+                        interactionSource = interaction,
+                        indication = ripple(color = ink),
+                        role = Role.Button,
+                        onClick = { expanded = !expanded },
+                    ).padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = index,
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+            )
+            Text(
+                text = title.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+                color = ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (!summary.isNullOrBlank()) {
+                M3eMonoPill(
+                    text = summary,
+                    tone = if (expanded) M3eTone.PRIMARY else M3eTone.NEUTRAL,
+                )
+            }
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowDown,
+                contentDescription = null,
+                modifier =
+                    Modifier
+                        .size(20.dp)
+                        .graphicsLayer { rotationZ = chevronRotation },
+                tint = accent,
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter =
+                expandVertically(
+                    animationSpec =
+                        spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                ) + fadeIn(animationSpec = ClipboardMotion.effectsFloat()),
+            exit =
+                shrinkVertically(
+                    animationSpec =
+                        spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                ) + fadeOut(animationSpec = ClipboardMotion.effectsFloat()),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                content = content,
+            )
+        }
     }
 }
 

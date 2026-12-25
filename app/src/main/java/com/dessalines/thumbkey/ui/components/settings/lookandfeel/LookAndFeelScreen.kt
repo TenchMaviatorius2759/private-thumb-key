@@ -72,8 +72,8 @@ import com.dessalines.thumbkey.ui.components.settings.M3eSwitchRow
 import com.dessalines.thumbkey.ui.components.settings.M3eTestSandboxCard
 import com.dessalines.thumbkey.ui.components.settings.M3eTone
 import com.dessalines.thumbkey.ui.components.settings.SegmentPosition
+import com.dessalines.thumbkey.ui.components.settings.SettingsM3eAccordionSection
 import com.dessalines.thumbkey.ui.components.settings.SettingsM3eScaffold
-import com.dessalines.thumbkey.ui.components.settings.SettingsM3eSection
 import com.dessalines.thumbkey.utils.FloatingHandlePosition
 import com.dessalines.thumbkey.utils.KeyAnimationType
 import com.dessalines.thumbkey.utils.KeyboardPosition
@@ -198,10 +198,11 @@ fun LookAndFeelScreen(
             hideSymbols = hideSymbolsState,
         )
 
-        SettingsM3eSection(
+        SettingsM3eAccordionSection(
             index = "01",
             title = stringResource(R.string.settings_section_appearance),
-            meta = stringResource(themeColorState.resId),
+            summary = stringResource(themeState.resId),
+            initiallyExpanded = true,
         ) {
             M3eConnectedOptionRow(
                 title = stringResource(R.string.theme),
@@ -259,10 +260,10 @@ fun LookAndFeelScreen(
             )
         }
 
-        SettingsM3eSection(
+        SettingsM3eAccordionSection(
             index = "02",
             title = stringResource(R.string.settings_section_layout_visibility),
-            meta = stringResource(positionState.resId),
+            summary = stringResource(positionState.resId),
         ) {
             M3eConnectedOptionRow(
                 title = stringResource(R.string.position),
@@ -376,10 +377,10 @@ fun LookAndFeelScreen(
             )
         }
 
-        SettingsM3eSection(
+        SettingsM3eAccordionSection(
             index = "03",
             title = stringResource(R.string.settings_section_geometry),
-            meta = "${keyWidthSliderState.toInt()}×${keyHeightSliderState.toInt()}",
+            summary = "R${keyRadiusSliderState.toInt()} · ${keyWidthSliderState.toInt()}×${keyHeightSliderState.toInt()}",
         ) {
             M3eSwitchRow(
                 title = stringResource(R.string.auto_size_keys),
@@ -477,10 +478,10 @@ fun LookAndFeelScreen(
             )
         }
 
-        SettingsM3eSection(
+        SettingsM3eAccordionSection(
             index = "04",
             title = stringResource(R.string.settings_section_animations),
-            meta = "${animationSpeedSliderState.toInt()} ms",
+            summary = "${animationSpeedSliderState.toInt()} ms",
         ) {
             M3eChoiceDialogRow(
                 title = stringResource(R.string.key_animation),
@@ -539,9 +540,15 @@ fun LookAndFeelScreen(
             )
         }
 
-        SettingsM3eSection(
+        SettingsM3eAccordionSection(
             index = "05",
             title = stringResource(R.string.settings_section_feedback),
+            summary =
+                if (vibrateOnTapState || soundOnTapState) {
+                    stringResource(R.string.settings_status_active)
+                } else {
+                    stringResource(R.string.settings_off_short)
+                },
         ) {
             M3eSwitchRow(
                 title = stringResource(R.string.vibrate_on_tap),

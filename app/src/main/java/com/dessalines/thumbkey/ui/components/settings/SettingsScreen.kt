@@ -1,5 +1,9 @@
 package com.dessalines.thumbkey.ui.components.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpCenter
 import androidx.compose.material.icons.outlined.AppRegistration
@@ -18,9 +22,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.dessalines.thumbkey.BuildConfig
 import com.dessalines.thumbkey.R
@@ -86,20 +92,6 @@ fun SettingsScreen(
         statusBadge = statusBadge,
         statusBadgeActive = imeReady,
     ) {
-        M3eTelemetryCard(
-            imeActive = imeReady,
-            packageName = ctx.packageName,
-            layoutsMetric = layoutsMetric,
-            clipboardMetric = clipboardMetric,
-            geometryMetric = geometryMetric,
-            onClick =
-                if (!imeReady) {
-                    { navController.navigate("setup") }
-                } else {
-                    null
-                },
-        )
-
         if (!imeReady) {
             M3eNavigationRow(
                 title = stringResource(R.string.setup),
@@ -113,53 +105,72 @@ fun SettingsScreen(
             )
         }
 
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                M3eBentoTile(
+                    title = stringResource(R.string.layouts),
+                    spec = layoutsState.joinToString(" · ") { it.keyboardDefinition.title },
+                    badge = layoutsMetric,
+                    icon = Icons.Outlined.KeyboardAlt,
+                    accented = true,
+                    onClick = { showLayoutsDialog = true },
+                    modifier = Modifier.weight(1f),
+                )
+                M3eBentoTile(
+                    title = stringResource(R.string.look_and_feel),
+                    spec = geometryMetric,
+                    badge = stringResource(themeMode.resId),
+                    icon = Icons.Outlined.Palette,
+                    iconTone = M3eTone.PRIMARY,
+                    onClick = { navController.navigate("lookAndFeel") },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                M3eBentoTile(
+                    title = stringResource(R.string.clipboard_history),
+                    spec = if (clipEnabled) "2×N · M3E" else stringResource(R.string.settings_off_short),
+                    badge = clipboardMetric,
+                    icon = Icons.Outlined.ContentPaste,
+                    iconTone = M3eTone.TERTIARY,
+                    badgeTone = if (clipEnabled) M3eTone.TERTIARY else M3eTone.NEUTRAL,
+                    onClick = { navController.navigate("clipboardSettings") },
+                    modifier = Modifier.weight(1f),
+                )
+                M3eBentoTile(
+                    title = stringResource(R.string.backup_and_restore),
+                    spec = "ZIP · JSON · Plus",
+                    badge = "${BACKUP_BASE_FIELD_COUNT + BACKUP_PLUS_FIELD_COUNT}+",
+                    icon = Icons.Outlined.Restore,
+                    iconTone = M3eTone.TERTIARY,
+                    badgeTone = M3eTone.PRIMARY,
+                    onClick = { navController.navigate("backupAndRestore") },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
         SettingsM3eSection(
             index = "01",
-            title = stringResource(R.string.settings_section_input),
+            title = stringResource(R.string.settings_section_customization),
         ) {
-            M3eNavigationRow(
-                title = stringResource(R.string.layouts),
-                subtitle = layoutsState.joinToString(", ") { it.keyboardDefinition.title },
-                icon = Icons.Outlined.KeyboardAlt,
-                iconTone = M3eTone.PRIMARY,
-                badgeText = layoutsMetric,
-                badgeTone = M3eTone.PRIMARY,
-                position = SegmentPosition.TOP,
-                onClick = { showLayoutsDialog = true },
-            )
-            M3eNavigationRow(
-                title = stringResource(R.string.look_and_feel),
-                subtitle = stringResource(R.string.settings_look_subtitle),
-                icon = Icons.Outlined.Palette,
-                iconTone = M3eTone.PRIMARY,
-                badgeText = stringResource(themeMode.resId),
-                position = SegmentPosition.MIDDLE,
-                onClick = { navController.navigate("lookAndFeel") },
-            )
             M3eNavigationRow(
                 title = stringResource(R.string.behavior),
                 subtitle = stringResource(R.string.settings_behavior_subtitle),
                 icon = Icons.Outlined.TouchApp,
-                iconTone = M3eTone.NEUTRAL,
+                iconTone = M3eTone.PRIMARY,
                 badgeText = stringResource(slideMode.resId).substringBefore(':'),
-                position = SegmentPosition.BOTTOM,
-                onClick = { navController.navigate("behavior") },
-            )
-        }
-
-        SettingsM3eSection(
-            index = "02",
-            title = stringResource(R.string.settings_section_customization),
-        ) {
-            M3eNavigationRow(
-                title = stringResource(R.string.clipboard_history),
-                subtitle = stringResource(R.string.settings_clipboard_subtitle),
-                icon = Icons.Outlined.ContentPaste,
-                iconTone = M3eTone.TERTIARY,
-                badgeText = clipboardMetric,
-                badgeTone = if (clipEnabled) M3eTone.TERTIARY else M3eTone.NEUTRAL,
                 position = SegmentPosition.TOP,
-                onClick = { navController.navigate("clipboardSettings") },
+                onClick = { navController.navigate("behavior") },
             )
             M3eNavigationRow(
                 title = stringResource(R.string.modify_keys),
@@ -173,25 +184,15 @@ fun SettingsScreen(
         }
 
         SettingsM3eSection(
-            index = "03",
+            index = "02",
             title = stringResource(R.string.settings_section_system),
         ) {
-            M3eNavigationRow(
-                title = stringResource(R.string.backup_and_restore),
-                subtitle = stringResource(R.string.settings_backup_subtitle),
-                icon = Icons.Outlined.Restore,
-                iconTone = M3eTone.TERTIARY,
-                badgeText = "${BACKUP_BASE_FIELD_COUNT + BACKUP_PLUS_FIELD_COUNT}+",
-                badgeTone = M3eTone.PRIMARY,
-                position = SegmentPosition.TOP,
-                onClick = { navController.navigate("backupAndRestore") },
-            )
             M3eNavigationRow(
                 title = stringResource(R.string.other),
                 subtitle = stringResource(R.string.settings_other_subtitle),
                 icon = Icons.Outlined.Build,
                 iconTone = M3eTone.NEUTRAL,
-                position = SegmentPosition.MIDDLE,
+                position = SegmentPosition.TOP,
                 onClick = { navController.navigate("otherSettings") },
             )
             M3eNavigationRow(
