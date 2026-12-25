@@ -28,7 +28,15 @@ jobs:
           cache-disabled: true
 
       - name: Check formatting and unit tests
-        run: ./gradlew lintKotlin testDebugUnitTest
+        run: |
+          set -o pipefail
+          if ! ./gradlew lintKotlin testDebugUnitTest --console=plain 2>&1 | tee /tmp/release-check.log; then
+            if grep -qE 'was not found in any of the following sources|Could not resolve|Could not HEAD|Connection reset|Read timed out' /tmp/release-check.log; then
+              ./gradlew lintKotlin testDebugUnitTest --refresh-dependencies --no-configuration-cache --console=plain
+            else
+              exit 1
+            fi
+          fi
 
       - name: Prepare signing key
         id: key

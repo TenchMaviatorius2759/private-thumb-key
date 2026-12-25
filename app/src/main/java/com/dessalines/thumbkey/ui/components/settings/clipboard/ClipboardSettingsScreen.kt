@@ -39,7 +39,6 @@ import com.dessalines.thumbkey.db.MAX_CLIPBOARD_MAX_SIZE
 import com.dessalines.thumbkey.db.MIN_CLIPBOARD_MAX_SIZE
 import com.dessalines.thumbkey.ui.components.settings.M3eSliderRow
 import com.dessalines.thumbkey.ui.components.settings.M3eSwitchRow
-import com.dessalines.thumbkey.ui.components.settings.M3eTone
 import com.dessalines.thumbkey.ui.components.settings.SegmentPosition
 import com.dessalines.thumbkey.ui.components.settings.SettingsM3eScaffold
 import com.dessalines.thumbkey.ui.components.settings.SettingsM3eSection
@@ -133,24 +132,15 @@ fun ClipboardSettingsScreen(
 
     SettingsM3eScaffold(
         title = stringResource(R.string.clipboard_history),
-        subtitle = "M3E 2×N · MAX ${clipboardMaxSizeSliderState.toInt()}",
         navController = navController,
     ) {
         SettingsM3eSection(
-            index = "01",
             title = stringResource(R.string.settings_section_clip_storage),
-            meta =
-                if (clipboardHistoryEnabledState) {
-                    "MAX ${clipboardMaxSizeSliderState.toInt()}"
-                } else {
-                    stringResource(R.string.settings_off_short)
-                },
         ) {
             M3eSwitchRow(
                 title = stringResource(R.string.clipboard_history_enabled),
                 subtitle = stringResource(R.string.clipboard_history_enabled_description),
                 icon = Icons.Outlined.ContentPaste,
-                iconTone = M3eTone.TERTIARY,
                 checked = clipboardHistoryEnabledState,
                 position = SegmentPosition.TOP,
                 onCheckedChange = {
@@ -218,14 +208,12 @@ fun ClipboardSettingsScreen(
         }
 
         SettingsM3eSection(
-            index = "02",
             title = stringResource(R.string.settings_section_clip_interface),
         ) {
             M3eSwitchRow(
                 title = stringResource(R.string.clipboard_show_character_count),
                 subtitle = stringResource(R.string.clipboard_show_character_count_description),
                 icon = Icons.Outlined.Numbers,
-                iconTone = M3eTone.PRIMARY,
                 checked = clipboardShowCharacterCountState,
                 enabled = clipboardHistoryEnabledState,
                 position = SegmentPosition.TOP,
@@ -238,7 +226,6 @@ fun ClipboardSettingsScreen(
                 title = stringResource(R.string.clipboard_show_copied_at),
                 subtitle = stringResource(R.string.clipboard_show_copied_at_description),
                 icon = Icons.Outlined.AccessTime,
-                iconTone = M3eTone.PRIMARY,
                 checked = clipboardShowCopiedAtState,
                 enabled = clipboardHistoryEnabledState,
                 position = SegmentPosition.MIDDLE,
@@ -262,7 +249,6 @@ fun ClipboardSettingsScreen(
         }
 
         SettingsM3eSection(
-            index = "03",
             title = stringResource(R.string.settings_section_clip_privacy),
         ) {
             M3eSwitchRow(
@@ -281,7 +267,6 @@ fun ClipboardSettingsScreen(
                 title = stringResource(R.string.save_sensitive_clips),
                 subtitle = stringResource(R.string.save_sensitive_clips_description),
                 icon = Icons.Outlined.Password,
-                iconTone = M3eTone.TERTIARY,
                 checked = saveSensitiveClipsState,
                 enabled = clipboardHistoryEnabledState,
                 position = SegmentPosition.BOTTOM,

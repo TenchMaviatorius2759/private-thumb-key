@@ -12,7 +12,6 @@ import com.dessalines.thumbkey.db.AppSettingsViewModel
 import com.dessalines.thumbkey.db.DEFAULT_SHOW_ON_SCREEN_KEYBOARD
 import com.dessalines.thumbkey.db.OtherSettingsUpdate
 import com.dessalines.thumbkey.ui.components.settings.M3eSwitchRow
-import com.dessalines.thumbkey.ui.components.settings.M3eTone
 import com.dessalines.thumbkey.ui.components.settings.SegmentPosition
 import com.dessalines.thumbkey.ui.components.settings.SettingsM3eScaffold
 import com.dessalines.thumbkey.ui.components.settings.SettingsM3eSection
@@ -30,18 +29,15 @@ fun OtherSettingsScreen(
 
     SettingsM3eScaffold(
         title = stringResource(R.string.other),
-        subtitle = "HARDWARE IME",
         navController = navController,
     ) {
         SettingsM3eSection(
-            index = "01",
             title = stringResource(R.string.settings_section_general),
         ) {
             M3eSwitchRow(
                 title = stringResource(R.string.show_on_screen_keyboard),
                 subtitle = stringResource(R.string.show_on_screen_keyboard_description),
                 icon = Icons.Outlined.Keyboard,
-                iconTone = M3eTone.PRIMARY,
                 checked = showOnScreenKeyboardState,
                 position = SegmentPosition.SINGLE,
                 onCheckedChange = {

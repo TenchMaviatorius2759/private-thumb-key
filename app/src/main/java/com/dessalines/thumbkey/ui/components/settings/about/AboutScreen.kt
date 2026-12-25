@@ -49,11 +49,9 @@ fun AboutScreen(navController: NavController) {
 
     SettingsM3eScaffold(
         title = stringResource(R.string.about),
-        subtitle = "v$version · AGPL-3.0",
         navController = navController,
     ) {
         SettingsM3eSection(
-            index = "01",
             title = stringResource(R.string.releases),
         ) {
             M3eNavigationRow(
@@ -69,7 +67,6 @@ fun AboutScreen(navController: NavController) {
         }
 
         SettingsM3eSection(
-            index = "02",
             title = stringResource(R.string.support),
         ) {
             M3eNavigationRow(
@@ -94,7 +91,6 @@ fun AboutScreen(navController: NavController) {
         }
 
         SettingsM3eSection(
-            index = "03",
             title = stringResource(R.string.social),
         ) {
             M3eNavigationRow(
@@ -112,7 +108,6 @@ fun AboutScreen(navController: NavController) {
         }
 
         SettingsM3eSection(
-            index = "04",
             title = stringResource(R.string.open_source),
         ) {
             M3eNavigationRow(

@@ -31,7 +31,6 @@ fun SetupScreen(
 
     SettingsM3eScaffold(
         title = stringResource(R.string.setup_thumbkey),
-        subtitle = "IME INITIALIZATION",
         navController = navController,
         showBack = false,
         statusBadge =
@@ -45,7 +44,6 @@ fun SetupScreen(
         statusBadgeActive = thumbkeyEnabled && thumbkeySelected,
     ) {
         SettingsM3eSection(
-            index = "01",
             title = stringResource(R.string.setup),
         ) {
             if (!thumbkeyEnabled) {

@@ -93,13 +93,11 @@ fun ModifyKeysScreen(
 
     SettingsM3eScaffold(
         title = stringResource(R.string.modify_keys),
-        subtitle = "YAML · ${textState.text.encodeToByteArray().size} B",
         navController = navController,
         statusBadge = statusText,
         statusBadgeActive = keyModificationsError.value == null,
     ) {
         SettingsM3eSection(
-            index = "01",
             title = stringResource(R.string.settings_section_yaml_editor),
         ) {
             M3eNavigationRow(

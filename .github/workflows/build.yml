@@ -28,17 +28,23 @@ jobs:
         run: |
           set -o pipefail
           if ! ./gradlew lintKotlin --console=plain 2>&1 | tee /tmp/lint.log; then
-            grep -E 'Lint error|\.kt:[0-9]+|FAILURE:|> ' /tmp/lint.log | head -n 40 | paste -sd ' | ' - | fold -s -w 500 | while IFS= read -r chunk; do
+            if grep -qE 'was not found in any of the following sources|Could not resolve|Could not HEAD|Connection reset|Read timed out' /tmp/lint.log; then
+              ./gradlew lintKotlin --refresh-dependencies --no-configuration-cache --console=plain 2>&1 | tee /tmp/lint.log
+            else
+              false
+            fi
+          fi || {
+            { grep -A 3 'What went wrong' /tmp/lint.log; grep -E 'Lint error|\.kt:[0-9]+|Caused by:|FAILURE:' /tmp/lint.log; } | head -n 40 | paste -sd ' | ' - | fold -s -w 500 | while IFS= read -r chunk; do
               echo "::error::$chunk"
             done
             exit 1
-          fi
+          }
 
       - name: Run unit tests
         run: |
           set -o pipefail
           if ! ./gradlew testDebugUnitTest --console=plain 2>&1 | tee /tmp/test.log; then
-            grep -E '^e: |FAILED|AssertionError|FAILURE:' /tmp/test.log | head -n 30 | paste -sd ' | ' - | fold -s -w 500 | while IFS= read -r chunk; do
+            { grep -A 3 'What went wrong' /tmp/test.log; grep -E '^e: |FAILED|AssertionError|Caused by:|FAILURE:' /tmp/test.log; } | head -n 30 | paste -sd ' | ' - | fold -s -w 500 | while IFS= read -r chunk; do
               echo "::error::$chunk"
             done
             exit 1
@@ -48,7 +54,7 @@ jobs:
         run: |
           set -o pipefail
           if ! ./gradlew assembleDebug --console=plain 2>&1 | tee /tmp/build.log; then
-            grep -E '^e: |FAILURE:|> ' /tmp/build.log | head -n 30 | paste -sd ' | ' - | fold -s -w 500 | while IFS= read -r chunk; do
+            { grep -A 3 'What went wrong' /tmp/build.log; grep -E '^e: |Caused by:|FAILURE:' /tmp/build.log; } | head -n 30 | paste -sd ' | ' - | fold -s -w 500 | while IFS= read -r chunk; do
               echo "::error::$chunk"
             done
             exit 1

@@ -132,17 +132,14 @@ fun BehaviorScreen(
 
     SettingsM3eScaffold(
         title = stringResource(R.string.behavior),
-        subtitle = "SWIPE ${minSwipeLengthSliderState.toInt()} · SLIDE ${slideSensitivitySliderState.toInt()}",
         navController = navController,
     ) {
         SettingsM3eSection(
-            index = "",
             title = stringResource(R.string.settings_section_typing),
         ) {
             M3eSwitchRow(
                 title = stringResource(R.string.auto_capitalize),
                 icon = Icons.Outlined.Abc,
-                iconTone = M3eTone.PRIMARY,
                 checked = autoCapitalizeState,
                 position = SegmentPosition.TOP,
                 onCheckedChange = {
@@ -187,14 +184,12 @@ fun BehaviorScreen(
         }
 
         SettingsM3eSection(
-            index = "",
             title = stringResource(R.string.settings_section_sliding),
         ) {
             M3eSwitchRow(
                 title = stringResource(R.string.slide_enable),
                 subtitle = stringResource(R.string.slide_enable_description),
                 icon = Icons.Outlined.SpaceBar,
-                iconTone = M3eTone.TERTIARY,
                 checked = slideEnabledState,
                 position = SegmentPosition.TOP,
                 onCheckedChange = {
@@ -273,7 +268,6 @@ fun BehaviorScreen(
         }
 
         SettingsM3eSection(
-            index = "",
             title = stringResource(R.string.settings_section_gestures),
         ) {
             M3eSwitchRow(
@@ -336,13 +330,11 @@ fun BehaviorScreen(
         }
 
         SettingsM3eSection(
-            index = "",
             title = stringResource(R.string.settings_section_ime),
         ) {
             M3eConnectedOptionRow(
                 title = stringResource(R.string.ime_switch_mode),
                 icon = Icons.Outlined.Keyboard,
-                iconTone = M3eTone.PRIMARY,
                 options = ImeSwitchMode.entries,
                 selected = switchImeModeState,
                 optionLabel = { stringResource(it.resId) },

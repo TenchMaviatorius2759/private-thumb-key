@@ -212,17 +212,14 @@ fun BackupAndRestoreScreen(
         }
 
     val yamlBytes = (settings?.keyModifications ?: "").encodeToByteArray().size
-    val totalFields = BACKUP_BASE_FIELD_COUNT + BACKUP_PLUS_FIELD_COUNT
 
     SettingsM3eScaffold(
         title = stringResource(R.string.backup_and_restore),
-        subtitle = "ZIP / JSON · $totalFields PARAMS",
         navController = navController,
     ) {
         SettingsM3eSection(
-            index = "01",
             title = stringResource(R.string.settings_section_backup_scope),
-            meta = "FORMAT v$BACKUP_FORMAT_VERSION",
+            meta = "v$BACKUP_FORMAT_VERSION",
         ) {
             M3eSegmentCard(position = SegmentPosition.TOP) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -261,7 +258,6 @@ fun BackupAndRestoreScreen(
                 title = stringResource(R.string.backup_include_pinned),
                 subtitle = stringResource(R.string.backup_include_pinned_desc),
                 icon = Icons.Outlined.ContentPaste,
-                iconTone = M3eTone.TERTIARY,
                 checked = includePinned,
                 position = SegmentPosition.BOTTOM,
                 onCheckedChange = {
@@ -272,7 +268,6 @@ fun BackupAndRestoreScreen(
         }
 
         SettingsM3eSection(
-            index = "02",
             title = stringResource(R.string.settings_section_backup_actions),
         ) {
             Row(
@@ -320,7 +315,6 @@ fun BackupAndRestoreScreen(
         }
 
         SettingsM3eSection(
-            index = "03",
             title = stringResource(R.string.settings_section_backup_reset),
         ) {
             M3eNavigationRow(

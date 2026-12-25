@@ -186,7 +186,6 @@ fun LookAndFeelScreen(
 
     SettingsM3eScaffold(
         title = stringResource(R.string.look_and_feel),
-        subtitle = "R${keyRadiusSliderState.toInt()}% · ${keyboardOpacitySliderState.roundToInt()}%",
         navController = navController,
     ) {
         KeyGeometryLivePreview(
@@ -199,13 +198,11 @@ fun LookAndFeelScreen(
         )
 
         SettingsM3eSection(
-            index = "",
             title = stringResource(R.string.settings_section_appearance),
         ) {
             M3eConnectedOptionRow(
                 title = stringResource(R.string.theme),
                 icon = Icons.Outlined.Palette,
-                iconTone = M3eTone.PRIMARY,
                 options = ThemeMode.entries,
                 selected = themeState,
                 optionLabel = { stringResource(it.resId) },
@@ -259,13 +256,11 @@ fun LookAndFeelScreen(
         }
 
         SettingsM3eSection(
-            index = "",
             title = stringResource(R.string.settings_section_layout_visibility),
         ) {
             M3eConnectedOptionRow(
                 title = stringResource(R.string.position),
                 icon = Icons.Outlined.LinearScale,
-                iconTone = M3eTone.TERTIARY,
                 options = KeyboardPosition.entries,
                 selected = positionState,
                 optionLabel = { stringResource(it.resId) },
@@ -375,7 +370,6 @@ fun LookAndFeelScreen(
         }
 
         SettingsM3eSection(
-            index = "",
             title = stringResource(R.string.settings_section_geometry),
         ) {
             M3eSwitchRow(
@@ -475,7 +469,6 @@ fun LookAndFeelScreen(
         }
 
         SettingsM3eSection(
-            index = "",
             title = stringResource(R.string.settings_section_animations),
         ) {
             M3eChoiceDialogRow(
@@ -525,7 +518,6 @@ fun LookAndFeelScreen(
                 title = stringResource(R.string.swipe_trail),
                 subtitle = stringResource(R.string.swipe_trail_summary),
                 icon = Icons.Outlined.Gesture,
-                iconTone = M3eTone.TERTIARY,
                 checked = swipeTrailEnabledState,
                 position = SegmentPosition.BOTTOM,
                 onCheckedChange = {
@@ -536,7 +528,6 @@ fun LookAndFeelScreen(
         }
 
         SettingsM3eSection(
-            index = "",
             title = stringResource(R.string.settings_section_feedback),
         ) {
             M3eSwitchRow(

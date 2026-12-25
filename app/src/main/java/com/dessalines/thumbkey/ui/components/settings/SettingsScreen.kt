@@ -51,7 +51,6 @@ fun SettingsScreen(
 
     SettingsM3eScaffold(
         title = "",
-        subtitle = "",
         navController = navController,
         showBack = false,
     ) {
@@ -72,7 +71,6 @@ fun SettingsScreen(
         }
 
         SettingsM3eSection(
-            index = "",
             title = stringResource(R.string.settings_section_input),
         ) {
             M3eNavigationRow(
@@ -109,7 +107,6 @@ fun SettingsScreen(
         }
 
         SettingsM3eSection(
-            index = "",
             title = stringResource(R.string.settings_section_system),
         ) {
             M3eNavigationRow(

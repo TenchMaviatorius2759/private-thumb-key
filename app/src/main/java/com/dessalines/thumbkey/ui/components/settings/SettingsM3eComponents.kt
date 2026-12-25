@@ -101,7 +101,6 @@ enum class M3eTone {
 @Composable
 fun SettingsM3eScaffold(
     title: String,
-    subtitle: String,
     navController: NavController,
     showBack: Boolean = true,
     statusBadge: String? = null,
@@ -278,7 +277,6 @@ fun SettingsHeroHeader(
 
 @Composable
 fun SettingsM3eSection(
-    index: String,
     title: String,
     meta: String? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -511,7 +509,6 @@ fun M3eSwitchRow(
     title: String,
     subtitle: String? = null,
     icon: ImageVector,
-    iconTone: M3eTone = M3eTone.NEUTRAL,
     checked: Boolean,
     enabled: Boolean = true,
     position: SegmentPosition = SegmentPosition.SINGLE,
@@ -566,7 +563,6 @@ fun M3eSliderRow(
     title: String,
     subtitle: String? = null,
     icon: ImageVector,
-    iconTone: M3eTone = M3eTone.NEUTRAL,
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int = 0,
@@ -580,6 +576,13 @@ fun M3eSliderRow(
     val fill = scheme.entrySurface().color
     val titleInk = scheme.readableOn(fill, scheme.onSurface)
     val mutedInk = scheme.readableOn(fill, scheme.onSurfaceVariant, minimum = 3.0)
+    val displayTitle =
+        if (title.contains(':')) {
+            title.substringBefore(':').trim()
+        } else {
+            title
+        }
+    val showBadge = title.contains(':') || !title.contains(valueBadge)
 
     M3eSegmentCard(position = position, enabled = enabled) {
         Row(
@@ -594,12 +597,16 @@ fun M3eSliderRow(
                 tint = mutedInk,
             )
             Text(
-                text = title,
+                text = displayTitle,
                 style = MaterialTheme.typography.bodyLarge,
                 color = titleInk,
-                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
-            M3eMonoPill(text = valueBadge, tone = M3eTone.PRIMARY)
+            if (showBadge) {
+                M3eMonoPill(text = valueBadge, tone = M3eTone.PRIMARY)
+            }
         }
         if (!subtitle.isNullOrBlank()) {
             Spacer(Modifier.height(2.dp))
@@ -627,7 +634,6 @@ fun <T> M3eConnectedOptionRow(
     title: String,
     subtitle: String? = null,
     icon: ImageVector,
-    iconTone: M3eTone = M3eTone.NEUTRAL,
     options: List<T>,
     selected: T,
     optionLabel: @Composable (T) -> String,
