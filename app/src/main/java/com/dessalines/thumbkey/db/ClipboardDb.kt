@@ -84,6 +84,9 @@ interface ClipboardItemDao {
     @Query("SELECT * FROM ClipboardItem WHERE is_pinned = 0 ORDER BY timestamp DESC")
     suspend fun getUnpinnedItems(): List<ClipboardItem>
 
+    @Query("SELECT * FROM ClipboardItem WHERE is_pinned = 1 AND is_sensitive = 0 ORDER BY timestamp DESC")
+    suspend fun getExportablePinnedItems(): List<ClipboardItem>
+
     @Transaction
     suspend fun deleteAndGetItem(id: Int): List<ClipboardItem> {
         val item = getById(id) ?: return emptyList()

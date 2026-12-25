@@ -124,6 +124,40 @@ class ClipboardRepository(
 
     suspend fun clearUnpinned(): List<ClipboardItem> = clipboardItemDao.clearAndGetUnpinnedItems()
 
+    suspend fun getExportablePinnedItems(): List<ClipboardItem> = clipboardItemDao.getExportablePinnedItems()
+
+    suspend fun importPinnedTemplates(texts: List<String>): Int {
+        if (texts.isEmpty()) return 0
+        var imported = 0
+        database.withTransaction {
+            val existingNow = System.currentTimeMillis()
+            texts
+                .asSequence()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && it.length <= MAX_PINNED_ITEM_CHARS }
+                .distinct()
+                .take(MAX_PINNED_IMPORT_COUNT)
+                .forEachIndexed { index, text ->
+                    val existing = clipboardItemDao.findByText(text)
+                    if (existing == null) {
+                        clipboardItemDao.insert(
+                            ClipboardItem(
+                                text = text,
+                                timestamp = existingNow - index,
+                                isPinned = true,
+                                isSensitive = false,
+                            ),
+                        )
+                        imported++
+                    } else if (!existing.isPinned && !existing.isSensitive) {
+                        clipboardItemDao.setPinned(listOf(existing.id), true)
+                        imported++
+                    }
+                }
+        }
+        return imported
+    }
+
     suspend fun cleanUpHistory() {
         database.withTransaction {
             val settings = clipboardSettings() ?: return@withTransaction
