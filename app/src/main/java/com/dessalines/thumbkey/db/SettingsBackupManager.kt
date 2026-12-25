@@ -46,7 +46,7 @@ data class BackupRestoreOutcome(
 )
 
 object SettingsBackupManager {
-    private val ZIP_MAGIC = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
+    private val zipMagic = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
 
     fun validationBounds(): BackupValidationBounds =
         BackupValidationBounds(
@@ -348,9 +348,9 @@ object SettingsBackupManager {
     }
 
     private fun isZipBytes(bytes: ByteArray): Boolean {
-        if (bytes.size < ZIP_MAGIC.size) return false
-        for (i in ZIP_MAGIC.indices) {
-            if (bytes[i] != ZIP_MAGIC[i]) return false
+        if (bytes.size < zipMagic.size) return false
+        for (i in zipMagic.indices) {
+            if (bytes[i] != zipMagic[i]) return false
         }
         return true
     }

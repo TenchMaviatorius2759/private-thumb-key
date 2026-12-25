@@ -466,17 +466,22 @@ private fun jsonString(value: String): String {
             '\n' -> sb.append("\\n")
             '\r' -> sb.append("\\r")
             '\t' -> sb.append("\\t")
-            else -> {
-                if (ch.code < 0x20) {
-                    sb.append("\\u").append(ch.code.toString(16).padStart(4, '0'))
-                } else {
-                    sb.append(ch)
-                }
-            }
+            else -> appendJsonFallbackChar(sb, ch)
         }
     }
     sb.append('"')
     return sb.toString()
+}
+
+private fun appendJsonFallbackChar(
+    sb: StringBuilder,
+    ch: Char,
+) {
+    if (ch.code < 0x20) {
+        sb.append("\\u").append(ch.code.toString(16).padStart(4, '0'))
+    } else {
+        sb.append(ch)
+    }
 }
 
 private fun Map<String, Any?>.intOr(
@@ -620,13 +625,7 @@ private class JsonReader(
                         'n' -> sb.append('\n')
                         'r' -> sb.append('\r')
                         't' -> sb.append('\t')
-                        'u' -> {
-                            require(pos + 4 <= input.length) { "Invalid unicode escape" }
-                            val code = input.substring(pos, pos + 4).toInt(16)
-                            pos += 4
-                            sb.append(code.toChar())
-                        }
-
+                        'u' -> sb.append(parseUnicodeEscape())
                         else -> error("Invalid escape '\\$esc'")
                     }
                 }
@@ -637,6 +636,13 @@ private class JsonReader(
             }
         }
         error("Unterminated JSON string")
+    }
+
+    private fun parseUnicodeEscape(): Char {
+        require(pos + 4 <= input.length) { "Invalid unicode escape" }
+        val code = input.substring(pos, pos + 4).toInt(16)
+        pos += 4
+        return code.toChar()
     }
 
     private fun parseNumber(): Number {
