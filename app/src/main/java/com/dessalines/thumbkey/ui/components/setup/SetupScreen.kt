@@ -2,80 +2,82 @@ package com.dessalines.thumbkey.ui.components.setup
 
 import android.content.Intent
 import android.provider.Settings
-import android.util.Log
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.KeyboardAlt
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.dessalines.thumbkey.R
-import com.dessalines.thumbkey.utils.SimpleTopAppBar
-import com.dessalines.thumbkey.utils.TAG
+import com.dessalines.thumbkey.ui.components.settings.M3eCtaButton
+import com.dessalines.thumbkey.ui.components.settings.M3eNavigationRow
+import com.dessalines.thumbkey.ui.components.settings.M3eTone
+import com.dessalines.thumbkey.ui.components.settings.SegmentPosition
+import com.dessalines.thumbkey.ui.components.settings.SettingsM3eScaffold
+import com.dessalines.thumbkey.ui.components.settings.SettingsM3eSection
 import splitties.systemservices.inputMethodManager
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetupScreen(
     navController: NavController,
     thumbkeyEnabled: Boolean,
     thumbkeySelected: Boolean,
 ) {
-    Log.d(TAG, "Got to setup activity")
-
-    val snackbarHostState = remember { SnackbarHostState() }
     val ctx = LocalContext.current
 
-    val spacing = 16.dp
-
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            SimpleTopAppBar(
-                text = stringResource(R.string.setup_thumbkey),
-                navController = navController,
-                showBack = false,
-            )
-        },
-        content = { padding ->
-            Column(
-                verticalArrangement = Arrangement.spacedBy(spacing),
-                modifier =
-                    Modifier
-                        .padding(padding)
-                        .padding(horizontal = spacing),
-            ) {
-                if (!thumbkeyEnabled) {
-                    Button(modifier = Modifier.fillMaxWidth(), onClick = {
-                        ctx.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-                    }) {
-                        Text(stringResource(R.string.enable_thumbkey))
-                    }
-                }
-                if (!thumbkeySelected) {
-                    Button(modifier = Modifier.fillMaxWidth(), onClick = {
-                        inputMethodManager.showInputMethodPicker()
-                    }) {
-                        Text(stringResource(R.string.select_thumbkey))
-                    }
-                }
-                Button(modifier = Modifier.fillMaxWidth(), onClick = {
-                    navController.navigate("settings")
-                }) {
-                    Text(stringResource(R.string.finish_setup))
-                }
+    SettingsM3eScaffold(
+        title = stringResource(R.string.setup_thumbkey),
+        subtitle = "IME INITIALIZATION",
+        navController = navController,
+        showBack = false,
+        statusBadge =
+            stringResource(
+                if (thumbkeyEnabled && thumbkeySelected) {
+                    R.string.settings_status_active
+                } else {
+                    R.string.settings_status_setup
+                },
+            ),
+        statusBadgeActive = thumbkeyEnabled && thumbkeySelected,
+    ) {
+        SettingsM3eSection(
+            index = "01",
+            title = stringResource(R.string.setup),
+        ) {
+            if (!thumbkeyEnabled) {
+                M3eNavigationRow(
+                    title = stringResource(R.string.enable_thumbkey),
+                    icon = Icons.Outlined.Settings,
+                    iconTone = M3eTone.PRIMARY,
+                    badgeText = "01",
+                    badgeTone = M3eTone.PRIMARY,
+                    position = if (thumbkeySelected) SegmentPosition.SINGLE else SegmentPosition.TOP,
+                    onClick = { ctx.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
+                )
             }
-        },
-    )
+            if (!thumbkeySelected) {
+                M3eNavigationRow(
+                    title = stringResource(R.string.select_thumbkey),
+                    icon = Icons.Outlined.KeyboardAlt,
+                    iconTone = M3eTone.TERTIARY,
+                    badgeText = "02",
+                    badgeTone = M3eTone.TERTIARY,
+                    position = if (thumbkeyEnabled) SegmentPosition.SINGLE else SegmentPosition.BOTTOM,
+                    onClick = { inputMethodManager.showInputMethodPicker() },
+                )
+            }
+        }
+
+        M3eCtaButton(
+            text = stringResource(R.string.finish_setup),
+            icon = Icons.Outlined.Check,
+            tone = M3eTone.PRIMARY,
+            onClick = { navController.navigate("settings") },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }

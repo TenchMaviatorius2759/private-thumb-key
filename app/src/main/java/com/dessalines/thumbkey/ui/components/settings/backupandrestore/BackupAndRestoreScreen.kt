@@ -1,341 +1,605 @@
 package com.dessalines.thumbkey.ui.components.settings.backupandrestore
 
-import android.os.Build
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.ResetTv
-import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Save
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.dessalines.thumbkey.R
-import com.dessalines.thumbkey.db.AppDB
-import com.dessalines.thumbkey.db.AppSettings
+import com.dessalines.thumbkey.db.AppSettingsRepository
 import com.dessalines.thumbkey.db.AppSettingsViewModel
-import com.dessalines.thumbkey.db.DEFAULT_ANIMATION_HELPER_SPEED
-import com.dessalines.thumbkey.db.DEFAULT_ANIMATION_SPEED
-import com.dessalines.thumbkey.db.DEFAULT_AUTO_CAPITALIZE
-import com.dessalines.thumbkey.db.DEFAULT_AUTO_SIZE_KEYS
-import com.dessalines.thumbkey.db.DEFAULT_BACKDROP_ENABLED
-import com.dessalines.thumbkey.db.DEFAULT_CIRCULAR_DRAG_ENABLED
-import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_AUTO_CLEANUP_ENABLED
-import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_CLEANUP_AFTER_MINUTES
-import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_HISTORY_ENABLED
-import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_MAX_SIZE
-import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_MOVE_TO_TOP_ON_PASTE
-import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_SHOW_CHARACTER_COUNT
-import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_SHOW_COPIED_AT
-import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_SIZE_LIMIT_ENABLED
-import com.dessalines.thumbkey.db.DEFAULT_CLOCKWISE_DRAG_ACTION
-import com.dessalines.thumbkey.db.DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION
-import com.dessalines.thumbkey.db.DEFAULT_DISABLE_FULLSCREEN_EDITOR
-import com.dessalines.thumbkey.db.DEFAULT_DRAG_RETURN_ENABLED
-import com.dessalines.thumbkey.db.DEFAULT_FLOATING_HANDLE_POSITION
-import com.dessalines.thumbkey.db.DEFAULT_FLOATING_X_FRACTION
-import com.dessalines.thumbkey.db.DEFAULT_FLOATING_Y_FRACTION
-import com.dessalines.thumbkey.db.DEFAULT_GHOST_KEYS_ENABLED
-import com.dessalines.thumbkey.db.DEFAULT_HIDE_LETTERS
-import com.dessalines.thumbkey.db.DEFAULT_HIDE_SYMBOLS
-import com.dessalines.thumbkey.db.DEFAULT_IGNORE_BOTTOM_PADDING
-import com.dessalines.thumbkey.db.DEFAULT_KEYBOARD_LAYOUT
-import com.dessalines.thumbkey.db.DEFAULT_KEYBOARD_OPACITY
-import com.dessalines.thumbkey.db.DEFAULT_KEY_ANIMATION_TYPE
-import com.dessalines.thumbkey.db.DEFAULT_KEY_BORDERS
-import com.dessalines.thumbkey.db.DEFAULT_KEY_BORDER_WIDTH
-import com.dessalines.thumbkey.db.DEFAULT_KEY_HEIGHT
-import com.dessalines.thumbkey.db.DEFAULT_KEY_MODIFICATIONS
-import com.dessalines.thumbkey.db.DEFAULT_KEY_PADDING
-import com.dessalines.thumbkey.db.DEFAULT_KEY_RADIUS
-import com.dessalines.thumbkey.db.DEFAULT_KEY_WIDTH
-import com.dessalines.thumbkey.db.DEFAULT_MIN_SWIPE_LENGTH
-import com.dessalines.thumbkey.db.DEFAULT_NON_SQUARE_KEYS
-import com.dessalines.thumbkey.db.DEFAULT_POSITION
-import com.dessalines.thumbkey.db.DEFAULT_POSITION_PADDING
-import com.dessalines.thumbkey.db.DEFAULT_PUSHUP_SIZE
-import com.dessalines.thumbkey.db.DEFAULT_SHOW_ON_SCREEN_KEYBOARD
-import com.dessalines.thumbkey.db.DEFAULT_SHOW_TOAST_ON_LAYOUT_SWITCH
-import com.dessalines.thumbkey.db.DEFAULT_SLIDE_BACKSPACE_DEADZONE_ENABLED
-import com.dessalines.thumbkey.db.DEFAULT_SLIDE_CURSOR_MOVEMENT_MODE
-import com.dessalines.thumbkey.db.DEFAULT_SLIDE_ENABLED
-import com.dessalines.thumbkey.db.DEFAULT_SLIDE_HOLD_ENABLED
-import com.dessalines.thumbkey.db.DEFAULT_SLIDE_SENSITIVITY
-import com.dessalines.thumbkey.db.DEFAULT_SLIDE_SPACEBAR_DEADZONE_ENABLED
-import com.dessalines.thumbkey.db.DEFAULT_SOUND_ON_TAP
-import com.dessalines.thumbkey.db.DEFAULT_SPACEBAR_MULTITAPS
-import com.dessalines.thumbkey.db.DEFAULT_SWIPE_TRAIL_ENABLED
-import com.dessalines.thumbkey.db.DEFAULT_SWITCH_IME_MODE
-import com.dessalines.thumbkey.db.DEFAULT_SWITCH_TO_LETTERS_AFTER_SPACE
-import com.dessalines.thumbkey.db.DEFAULT_THEME
-import com.dessalines.thumbkey.db.DEFAULT_THEME_COLOR
-import com.dessalines.thumbkey.db.DEFAULT_USE_PRIVATE_CLIPBOARD
-import com.dessalines.thumbkey.db.DEFAULT_VIBRATE_ON_SLIDE
-import com.dessalines.thumbkey.db.DEFAULT_VIBRATE_ON_TAP
-import com.dessalines.thumbkey.utils.SimpleTopAppBar
-import com.dessalines.thumbkey.utils.keyboardLayoutsSetFromDbIndexString
-import com.dessalines.thumbkey.utils.updateLayouts
-import com.roomdbexportimport.RoomDBExportImport
+import com.dessalines.thumbkey.db.BACKUP_BASE_FIELD_COUNT
+import com.dessalines.thumbkey.db.BACKUP_FORMAT_VERSION
+import com.dessalines.thumbkey.db.BACKUP_PLUS_FIELD_COUNT
+import com.dessalines.thumbkey.db.BackupImportPreview
+import com.dessalines.thumbkey.db.BackupSourceKind
+import com.dessalines.thumbkey.db.ClipboardRepository
+import com.dessalines.thumbkey.db.SettingsBackupManager
+import com.dessalines.thumbkey.db.buildDefaultAppSettings
+import com.dessalines.thumbkey.ui.components.keyboard.entrySurface
+import com.dessalines.thumbkey.ui.components.keyboard.panel
+import com.dessalines.thumbkey.ui.components.keyboard.readableOn
+import com.dessalines.thumbkey.ui.components.settings.M3eCtaButton
+import com.dessalines.thumbkey.ui.components.settings.M3eMonoPill
+import com.dessalines.thumbkey.ui.components.settings.M3eNavigationRow
+import com.dessalines.thumbkey.ui.components.settings.M3eSegmentCard
+import com.dessalines.thumbkey.ui.components.settings.M3eSwitchRow
+import com.dessalines.thumbkey.ui.components.settings.M3eTone
+import com.dessalines.thumbkey.ui.components.settings.SegmentPosition
+import com.dessalines.thumbkey.ui.components.settings.SettingsM3eScaffold
+import com.dessalines.thumbkey.ui.components.settings.SettingsM3eSection
+import com.dessalines.thumbkey.utils.PlusSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import me.zhanghai.compose.preference.Preference
-import me.zhanghai.compose.preference.ProvidePreferenceTheme
-import java.time.LocalDate
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackupAndRestoreScreen(
     navController: NavController,
     appSettingsViewModel: AppSettingsViewModel,
+    appSettingsRepository: AppSettingsRepository,
+    clipboardRepository: ClipboardRepository?,
 ) {
-    Log.d("thumb key", "Got to Backup and Restore screen")
-
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
-
+    val settings by appSettingsViewModel.appSettings.observeAsState()
+    var includePinned by remember { mutableStateOf(PlusSettings.backupIncludePinned(ctx)) }
+    var exportablePinnedCount by remember { mutableIntStateOf(0) }
     var showConfirmResetDialog by remember { mutableStateOf(false) }
+    var pendingPreview by remember { mutableStateOf<BackupImportPreview?>(null) }
+    var busy by remember { mutableStateOf(false) }
 
-    val dbHelper = RoomDBExportImport(AppDB.getDatabase(ctx).openHelper)
+    LaunchedEffect(clipboardRepository) {
+        if (clipboardRepository != null) {
+            exportablePinnedCount =
+                withContext(Dispatchers.IO) {
+                    clipboardRepository.getExportablePinnedItems().size
+                }
+        }
+    }
 
-    val backedUpMsg = stringResource(R.string.database_backed_up)
+    val exportedTemplate = stringResource(R.string.backup_exported_summary)
+    val restoredMsg = stringResource(R.string.backup_restored_success)
+    val restoredPinnedTemplate = stringResource(R.string.backup_restored_with_pinned)
+    val resetDoneMsg = stringResource(R.string.backup_reset_done)
     val operationFailedTemplate = stringResource(R.string.database_operation_failed)
 
-    val exportDbLauncher =
+    val exportZipLauncher =
         rememberLauncherForActivityResult(
             ActivityResultContracts.CreateDocument("application/zip"),
-        ) {
-            it?.also { uri ->
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    scope.launch {
-                        withContext(Dispatchers.IO) { dbHelper.export(ctx, uri) }
-                            .onSuccess {
-                                Toast.makeText(ctx, backedUpMsg, Toast.LENGTH_SHORT).show()
-                            }.onFailure {
-                                Toast
-                                    .makeText(
-                                        ctx,
-                                        operationFailedTemplate.format(it.message ?: it.stackTraceToString()),
-                                        Toast.LENGTH_LONG,
-                                    ).show()
-                            }
-                    }
+        ) { uri ->
+            val current = settings ?: buildDefaultAppSettings()
+            if (uri != null) {
+                busy = true
+                scope.launch {
+                    val result =
+                        withContext(Dispatchers.IO) {
+                            SettingsBackupManager.exportZip(
+                                context = ctx,
+                                uri = uri,
+                                settings = current,
+                                includePinned = includePinned,
+                                clipboardRepository = clipboardRepository,
+                            )
+                        }
+                    busy = false
+                    result
+                        .onSuccess { summary ->
+                            Toast
+                                .makeText(
+                                    ctx,
+                                    exportedTemplate.format(summary.baseFieldCount, summary.plusFieldCount),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                        }.onFailure { err ->
+                            Toast
+                                .makeText(
+                                    ctx,
+                                    operationFailedTemplate.format(err.message ?: err.javaClass.simpleName),
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                        }
                 }
             }
         }
 
-    val importDbLauncher =
+    val exportJsonLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("application/json"),
+        ) { uri ->
+            val current = settings ?: buildDefaultAppSettings()
+            if (uri != null) {
+                busy = true
+                scope.launch {
+                    val result =
+                        withContext(Dispatchers.IO) {
+                            SettingsBackupManager.exportJson(
+                                context = ctx,
+                                uri = uri,
+                                settings = current,
+                                includePinned = includePinned,
+                                clipboardRepository = clipboardRepository,
+                            )
+                        }
+                    busy = false
+                    result
+                        .onSuccess { summary ->
+                            Toast
+                                .makeText(
+                                    ctx,
+                                    exportedTemplate.format(summary.baseFieldCount, summary.plusFieldCount),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                        }.onFailure { err ->
+                            Toast
+                                .makeText(
+                                    ctx,
+                                    operationFailedTemplate.format(err.message ?: err.javaClass.simpleName),
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                        }
+                }
+            }
+        }
+
+    val importLauncher =
         rememberLauncherForActivityResult(
             ActivityResultContracts.OpenDocument(),
-        ) {
-            it?.also { uri ->
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    scope.launch {
-                        withContext(Dispatchers.IO) { dbHelper.import(ctx, uri, true) }
-                            .onFailure {
-                                Toast
-                                    .makeText(
-                                        ctx,
-                                        operationFailedTemplate.format(it.message ?: it.stackTraceToString()),
-                                        Toast.LENGTH_LONG,
-                                    ).show()
-                            }
-                    }
+        ) { uri ->
+            if (uri != null) {
+                busy = true
+                scope.launch {
+                    val result =
+                        withContext(Dispatchers.IO) {
+                            SettingsBackupManager.inspectBackup(ctx, uri, settings)
+                        }
+                    busy = false
+                    result
+                        .onSuccess { preview ->
+                            pendingPreview = preview
+                        }.onFailure { err ->
+                            Toast
+                                .makeText(
+                                    ctx,
+                                    operationFailedTemplate.format(err.message ?: err.javaClass.simpleName),
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                        }
                 }
             }
         }
 
-    if (showConfirmResetDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showConfirmResetDialog = false
-            },
-            title = {
-                Text(stringResource(R.string.reset_to_defaults))
-            },
-            text = {
-                Text(stringResource(R.string.reset_to_defaults_msg))
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showConfirmResetDialog = false
-                        resetAppSettingsToDefault(
-                            appSettingsViewModel,
-                        )
-                    },
-                ) {
-                    Text(stringResource(R.string.reset_to_defaults_confirm))
+    val yamlBytes = (settings?.keyModifications ?: "").encodeToByteArray().size
+    val totalFields = BACKUP_BASE_FIELD_COUNT + BACKUP_PLUS_FIELD_COUNT
+
+    SettingsM3eScaffold(
+        title = stringResource(R.string.backup_and_restore),
+        subtitle = "ZIP / JSON · $totalFields PARAMS",
+        navController = navController,
+    ) {
+        SettingsM3eSection(
+            index = "01",
+            title = stringResource(R.string.settings_section_backup_scope),
+            meta = "FORMAT v$BACKUP_FORMAT_VERSION",
+        ) {
+            M3eSegmentCard(position = SegmentPosition.TOP) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ManifestLine(
+                        title = stringResource(R.string.backup_base_settings),
+                        code = "AppSettings (v31)",
+                        badge = BACKUP_BASE_FIELD_COUNT.toString(),
+                        tone = M3eTone.NEUTRAL,
+                    )
+                    ManifestLine(
+                        title = stringResource(R.string.backup_plus_settings),
+                        code = stringResource(R.string.backup_plus_settings_desc),
+                        badge = "+$BACKUP_PLUS_FIELD_COUNT",
+                        tone = M3eTone.PRIMARY,
+                    )
+                    ManifestLine(
+                        title = stringResource(R.string.backup_yaml_modifications),
+                        code = "key_modifications",
+                        badge = "$yamlBytes B",
+                        tone = M3eTone.NEUTRAL,
+                    )
+                    ManifestLine(
+                        title = stringResource(R.string.backup_pinned_templates),
+                        code = "is_pinned=1, is_sensitive=0",
+                        badge =
+                            if (includePinned) {
+                                exportablePinnedCount.toString()
+                            } else {
+                                stringResource(R.string.settings_off_short)
+                            },
+                        tone = if (includePinned) M3eTone.TERTIARY else M3eTone.NEUTRAL,
+                    )
                 }
-            },
-            dismissButton = {
-                Button(
-                    onClick = {
-                        showConfirmResetDialog = false
-                    },
-                ) {
-                    Text(stringResource(R.string.cancel))
+            }
+            M3eSwitchRow(
+                title = stringResource(R.string.backup_include_pinned),
+                subtitle = stringResource(R.string.backup_include_pinned_desc),
+                icon = Icons.Outlined.ContentPaste,
+                iconTone = M3eTone.TERTIARY,
+                checked = includePinned,
+                position = SegmentPosition.BOTTOM,
+                onCheckedChange = {
+                    includePinned = it
+                    PlusSettings.setBackupIncludePinned(ctx, it)
+                },
+            )
+        }
+
+        SettingsM3eSection(
+            index = "02",
+            title = stringResource(R.string.settings_section_backup_actions),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                M3eCtaButton(
+                    text = stringResource(R.string.backup_export_zip),
+                    icon = Icons.Outlined.Save,
+                    tone = M3eTone.PRIMARY,
+                    enabled = !busy,
+                    onClick = { exportZipLauncher.launch("${backupDatePrefix()}-thumb-key-plus.zip") },
+                    modifier = Modifier.weight(1f),
+                )
+                M3eCtaButton(
+                    text = stringResource(R.string.backup_export_json),
+                    icon = Icons.Outlined.Code,
+                    tone = M3eTone.NEUTRAL,
+                    enabled = !busy,
+                    onClick = { exportJsonLauncher.launch("${backupDatePrefix()}-thumb-key-plus.json") },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            M3eNavigationRow(
+                title = stringResource(R.string.backup_import_unified),
+                subtitle = stringResource(R.string.backup_import_unified_desc),
+                icon = Icons.Outlined.FileUpload,
+                iconTone = M3eTone.TERTIARY,
+                badgeText = "ZIP / JSON",
+                badgeTone = M3eTone.TERTIARY,
+                position = SegmentPosition.SINGLE,
+                enabled = !busy,
+                onClick = {
+                    importLauncher.launch(
+                        arrayOf(
+                            "application/zip",
+                            "application/json",
+                            "text/plain",
+                            "application/octet-stream",
+                        ),
+                    )
+                },
+            )
+        }
+
+        SettingsM3eSection(
+            index = "03",
+            title = stringResource(R.string.settings_section_backup_reset),
+        ) {
+            M3eNavigationRow(
+                title = stringResource(R.string.reset_to_defaults),
+                subtitle = stringResource(R.string.backup_reset_desc),
+                icon = Icons.Outlined.ResetTv,
+                iconTone = M3eTone.DANGER,
+                position = SegmentPosition.SINGLE,
+                enabled = !busy,
+                onClick = { showConfirmResetDialog = true },
+            )
+        }
+    }
+
+    val preview = pendingPreview
+    if (preview != null) {
+        BackupImportPreviewDialog(
+            preview = preview,
+            onDismiss = { pendingPreview = null },
+            onConfirm = {
+                pendingPreview = null
+                busy = true
+                scope.launch {
+                    val result =
+                        withContext(Dispatchers.IO) {
+                            SettingsBackupManager.applyBackup(
+                                context = ctx,
+                                preview = preview,
+                                appSettingsRepository = appSettingsRepository,
+                                clipboardRepository = clipboardRepository,
+                            )
+                        }
+                    busy = false
+                    result
+                        .onSuccess { outcome ->
+                            if (outcome.requiresRestart) {
+                                SettingsBackupManager.restartApp(ctx)
+                            } else {
+                                if (clipboardRepository != null) {
+                                    exportablePinnedCount =
+                                        withContext(Dispatchers.IO) {
+                                            clipboardRepository.getExportablePinnedItems().size
+                                        }
+                                }
+                                val msg =
+                                    if (outcome.restoredPinnedCount > 0) {
+                                        restoredPinnedTemplate.format(outcome.restoredPinnedCount)
+                                    } else {
+                                        restoredMsg
+                                    }
+                                Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+                            }
+                        }.onFailure { err ->
+                            Toast
+                                .makeText(
+                                    ctx,
+                                    operationFailedTemplate.format(err.message ?: err.javaClass.simpleName),
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                        }
                 }
             },
         )
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            SimpleTopAppBar(text = stringResource(R.string.backup_and_restore), navController = navController)
-        },
-        content = { padding ->
+    if (showConfirmResetDialog) {
+        BackupResetConfirmDialog(
+            onDismiss = { showConfirmResetDialog = false },
+            onConfirm = {
+                showConfirmResetDialog = false
+                appSettingsViewModel.update(buildDefaultAppSettings(settings))
+                PlusSettings.resetAll(ctx)
+                Toast.makeText(ctx, resetDoneMsg, Toast.LENGTH_SHORT).show()
+            },
+        )
+    }
+}
+
+@Composable
+private fun ManifestLine(
+    title: String,
+    code: String,
+    badge: String,
+    tone: M3eTone,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val panel = scheme.panel()
+    val ink = scheme.readableOn(panel, scheme.onSurface)
+    val muted = scheme.readableOn(panel, scheme.onSurfaceVariant, minimum = 3.0)
+
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(13.dp))
+                .background(panel)
+                .padding(horizontal = 11.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = ink,
+            )
+            Text(
+                text = code,
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                color = muted,
+            )
+        }
+        M3eMonoPill(text = badge, tone = tone)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BackupImportPreviewDialog(
+    preview: BackupImportPreview,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val surface = scheme.entrySurface()
+    val ink = scheme.readableOn(surface.color, scheme.onSurface)
+    val muted = scheme.readableOn(surface.color, scheme.onSurfaceVariant, minimum = 3.0)
+    val sourceLabel =
+        when (preview.sourceKind) {
+            BackupSourceKind.PLUS_ZIP -> stringResource(R.string.backup_source_plus_zip)
+            BackupSourceKind.PLUS_JSON -> stringResource(R.string.backup_source_plus_json)
+            BackupSourceKind.LEGACY_ZIP -> stringResource(R.string.backup_source_legacy_zip)
+        }
+
+    BasicAlertDialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(26.dp),
+            color = surface.color,
+            contentColor = ink,
+            border = surface.border?.let { BorderStroke(1.dp, it) },
+            tonalElevation = 6.dp,
+        ) {
             Column(
-                modifier =
-                    Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(padding),
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ProvidePreferenceTheme {
-                    Preference(
-                        title = { Text(stringResource(R.string.backup_database)) },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Save,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            val filename =
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                    "${LocalDate.now()}-thumb-key.zip"
-                                } else {
-                                    "thumb-key.zip"
-                                }
-                            exportDbLauncher.launch(filename)
-                        },
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.backup_preview_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = ink,
                     )
-                    Preference(
-                        title = { Text(stringResource(R.string.restore_database)) },
-                        summary = {
-                            Text(stringResource(R.string.restore_database_warning))
+                    M3eMonoPill(text = "VALID", tone = M3eTone.TERTIARY)
+                }
+                Text(
+                    text =
+                        if (preview.appVersion.isNotBlank()) {
+                            "$sourceLabel · ${preview.appVersion}"
+                        } else {
+                            sourceLabel
                         },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Restore,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            importDbLauncher.launch(arrayOf("application/zip"))
-                        },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ManifestLine(
+                        title = stringResource(R.string.backup_base_settings),
+                        code = "AppDB",
+                        badge = preview.baseFieldCount.toString(),
+                        tone = M3eTone.NEUTRAL,
                     )
-                    Preference(
-                        title = {
-                            Text(stringResource(R.string.reset_to_defaults))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.ResetTv,
-                                contentDescription = null,
-                            )
-                        },
-                        onClick = {
-                            showConfirmResetDialog = true
-                        },
+                    ManifestLine(
+                        title = stringResource(R.string.backup_plus_settings),
+                        code = "PlusSettings + UI",
+                        badge = "+${preview.plusFieldCount}",
+                        tone = if (preview.plusFieldCount > 0) M3eTone.PRIMARY else M3eTone.NEUTRAL,
+                    )
+                    ManifestLine(
+                        title = stringResource(R.string.backup_yaml_modifications),
+                        code = "key_modifications",
+                        badge = "${preview.keyModificationsBytes} B",
+                        tone = M3eTone.NEUTRAL,
+                    )
+                    ManifestLine(
+                        title = stringResource(R.string.backup_pinned_templates),
+                        code = "is_sensitive=0",
+                        badge = preview.pinnedClipsCount.toString(),
+                        tone = if (preview.pinnedClipsCount > 0) M3eTone.TERTIARY else M3eTone.NEUTRAL,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    M3eCtaButton(
+                        text = stringResource(R.string.cancel),
+                        icon = Icons.Outlined.Close,
+                        tone = M3eTone.NEUTRAL,
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                    )
+                    M3eCtaButton(
+                        text = stringResource(R.string.backup_restore_confirm),
+                        icon = Icons.Outlined.FileUpload,
+                        tone = M3eTone.PRIMARY,
+                        onClick = onConfirm,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
-        },
-    )
+        }
+    }
 }
 
-private fun resetAppSettingsToDefault(appSettingsViewModel: AppSettingsViewModel) {
-    val layoutsDefault = keyboardLayoutsSetFromDbIndexString(DEFAULT_KEYBOARD_LAYOUT.toString())
-    updateLayouts(appSettingsViewModel, layoutsDefault)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BackupResetConfirmDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val surface = scheme.entrySurface()
+    val ink = scheme.readableOn(surface.color, scheme.onSurface)
+    val muted = scheme.readableOn(surface.color, scheme.onSurfaceVariant, minimum = 3.0)
 
-    appSettingsViewModel.update(
-        AppSettings(
-            id = 1,
-            animationHelperSpeed = DEFAULT_ANIMATION_HELPER_SPEED,
-            autoCapitalize = DEFAULT_AUTO_CAPITALIZE,
-            animationSpeed = DEFAULT_ANIMATION_SPEED,
-            slideEnabled = DEFAULT_SLIDE_ENABLED,
-            slideCursorMovementMode = DEFAULT_SLIDE_CURSOR_MOVEMENT_MODE,
-            slideSpacebarDeadzoneEnabled = DEFAULT_SLIDE_SPACEBAR_DEADZONE_ENABLED,
-            slideBackspaceDeadzoneEnabled = DEFAULT_SLIDE_BACKSPACE_DEADZONE_ENABLED,
-            slideSensitivity = DEFAULT_SLIDE_SENSITIVITY,
-            soundOnTap = DEFAULT_SOUND_ON_TAP,
-            position = DEFAULT_POSITION,
-            positionPadding = DEFAULT_POSITION_PADDING,
-            pushupSize = DEFAULT_PUSHUP_SIZE,
-            minSwipeLength = DEFAULT_MIN_SWIPE_LENGTH,
-            keyboardLayout = DEFAULT_KEYBOARD_LAYOUT,
-            keyboardLayouts = setOf(DEFAULT_KEYBOARD_LAYOUT).joinToString(),
-            hideLetters = DEFAULT_HIDE_LETTERS,
-            hideSymbols = DEFAULT_HIDE_SYMBOLS,
-            keyBorders = DEFAULT_KEY_BORDERS,
-            spacebarMultiTaps = DEFAULT_SPACEBAR_MULTITAPS,
-            switchToLettersAfterSpace = DEFAULT_SWITCH_TO_LETTERS_AFTER_SPACE,
-            theme = DEFAULT_THEME,
-            themeColor = DEFAULT_THEME_COLOR,
-            vibrateOnTap = DEFAULT_VIBRATE_ON_TAP,
-            vibrateOnSlide = DEFAULT_VIBRATE_ON_SLIDE,
-            lastVersionCodeViewed = appSettingsViewModel.appSettings.value?.lastVersionCodeViewed ?: 0,
-            viewedChangelog = appSettingsViewModel.appSettings.value?.viewedChangelog ?: 1,
-            backdropEnabled = DEFAULT_BACKDROP_ENABLED,
-            keyPadding = DEFAULT_KEY_PADDING,
-            keyBorderWidth = DEFAULT_KEY_BORDER_WIDTH,
-            keyRadius = DEFAULT_KEY_RADIUS,
-            dragReturnEnabled = DEFAULT_DRAG_RETURN_ENABLED,
-            circularDragEnabled = DEFAULT_CIRCULAR_DRAG_ENABLED,
-            clockwiseDragAction = DEFAULT_CLOCKWISE_DRAG_ACTION,
-            counterclockwiseDragAction = DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION,
-            ghostKeysEnabled = DEFAULT_GHOST_KEYS_ENABLED,
-            keyModifications = DEFAULT_KEY_MODIFICATIONS,
-            autoSizeKeys = DEFAULT_AUTO_SIZE_KEYS,
-            nonSquareKeys = DEFAULT_NON_SQUARE_KEYS,
-            keyWidth = DEFAULT_KEY_WIDTH,
-            keyHeight = DEFAULT_KEY_HEIGHT,
-            ignoreBottomPadding = DEFAULT_IGNORE_BOTTOM_PADDING,
-            showToastOnLayoutSwitch = DEFAULT_SHOW_TOAST_ON_LAYOUT_SWITCH,
-            disableFullscreenEditor = DEFAULT_DISABLE_FULLSCREEN_EDITOR,
-            clipboardHistoryEnabled = DEFAULT_CLIPBOARD_HISTORY_ENABLED,
-            clipboardAutoCleanupEnabled = DEFAULT_CLIPBOARD_AUTO_CLEANUP_ENABLED,
-            clipboardCleanupAfterMinutes = DEFAULT_CLIPBOARD_CLEANUP_AFTER_MINUTES,
-            clipboardSizeLimitEnabled = DEFAULT_CLIPBOARD_SIZE_LIMIT_ENABLED,
-            clipboardMaxSize = DEFAULT_CLIPBOARD_MAX_SIZE,
-            clipboardShowCharacterCount = DEFAULT_CLIPBOARD_SHOW_CHARACTER_COUNT,
-            clipboardShowCopiedAt = DEFAULT_CLIPBOARD_SHOW_COPIED_AT,
-            clipboardMoveToTopOnPaste = DEFAULT_CLIPBOARD_MOVE_TO_TOP_ON_PASTE,
-            usePrivateClipboard = DEFAULT_USE_PRIVATE_CLIPBOARD,
-            showOnScreenKeyboard = DEFAULT_SHOW_ON_SCREEN_KEYBOARD,
-            slideHoldEnabled = DEFAULT_SLIDE_HOLD_ENABLED,
-            switchImeMode = DEFAULT_SWITCH_IME_MODE,
-            keyboardOpacity = DEFAULT_KEYBOARD_OPACITY,
-            floatingHandlePosition = DEFAULT_FLOATING_HANDLE_POSITION,
-            floatingXFraction = DEFAULT_FLOATING_X_FRACTION,
-            floatingYFraction = DEFAULT_FLOATING_Y_FRACTION,
-            keyAnimationType = DEFAULT_KEY_ANIMATION_TYPE,
-            swipeTrailEnabled = DEFAULT_SWIPE_TRAIL_ENABLED,
-        ),
-    )
+    BasicAlertDialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(26.dp),
+            color = surface.color,
+            contentColor = ink,
+            border = surface.border?.let { BorderStroke(1.dp, it) },
+            tonalElevation = 6.dp,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.reset_to_defaults),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = ink,
+                )
+                Text(
+                    text = stringResource(R.string.reset_to_defaults_msg),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = muted,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    M3eCtaButton(
+                        text = stringResource(R.string.cancel),
+                        icon = Icons.Outlined.Close,
+                        tone = M3eTone.NEUTRAL,
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                    )
+                    M3eCtaButton(
+                        text = stringResource(R.string.reset_to_defaults_confirm),
+                        icon = Icons.Outlined.ResetTv,
+                        tone = M3eTone.DANGER,
+                        onClick = onConfirm,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
 }
+
+private fun backupDatePrefix(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())

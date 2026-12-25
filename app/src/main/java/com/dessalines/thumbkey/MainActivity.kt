@@ -36,7 +36,6 @@ import com.dessalines.thumbkey.ui.components.setup.SetupScreen
 import com.dessalines.thumbkey.ui.theme.ThumbkeyTheme
 import com.dessalines.thumbkey.utils.ANIMATION_SPEED
 import com.dessalines.thumbkey.utils.getImeNames
-import com.dessalines.thumbkey.utils.getVersionCode
 import splitties.systemservices.inputMethodManager
 
 class ThumbkeyApplication : Application() {
@@ -81,8 +80,6 @@ class MainActivity : AppCompatActivity() {
                     if (!thumbkeyEnabled) {
                         "setup"
                     } else {
-                        // Other apps can open this screen too, so only the routes the keyboard
-                        // itself asks for are taken. An unknown one would crash it.
                         intent.extras
                             ?.getString("startRoute")
                             ?.takeIf { it in setOf("settings", "clipboardSettings") }
@@ -95,6 +92,7 @@ class MainActivity : AppCompatActivity() {
                 settings = settings,
             ) {
                 val navController = rememberNavController()
+                val app = application as ThumbkeyApplication
 
                 if (startDestination == "settings") {
                     ShowChangelog(appSettingsViewModel = appSettingsViewModel)
@@ -128,9 +126,7 @@ class MainActivity : AppCompatActivity() {
                         )
                     },
                 ) {
-                    composable(
-                        route = "setup",
-                    ) {
+                    composable(route = "setup") {
                         SetupScreen(
                             navController = navController,
                             thumbkeyEnabled = thumbkeyEnabled,
@@ -161,7 +157,7 @@ class MainActivity : AppCompatActivity() {
                         ClipboardSettingsScreen(
                             navController = navController,
                             appSettingsViewModel = appSettingsViewModel,
-                            clipboardRepository = (application as ThumbkeyApplication).clipboardRepository,
+                            clipboardRepository = app.clipboardRepository,
                         )
                     }
                     composable(route = "modifyKeys") {
@@ -170,19 +166,17 @@ class MainActivity : AppCompatActivity() {
                             appSettingsViewModel = appSettingsViewModel,
                         )
                     }
-                    composable(
-                        route = "about",
-                    ) {
+                    composable(route = "about") {
                         AboutScreen(
                             navController = navController,
                         )
                     }
-                    composable(
-                        route = "backupAndRestore",
-                    ) {
+                    composable(route = "backupAndRestore") {
                         BackupAndRestoreScreen(
                             navController = navController,
                             appSettingsViewModel = appSettingsViewModel,
+                            appSettingsRepository = app.appSettingsRepository,
+                            clipboardRepository = app.clipboardRepository,
                         )
                     }
                     composable(route = "otherSettings") {

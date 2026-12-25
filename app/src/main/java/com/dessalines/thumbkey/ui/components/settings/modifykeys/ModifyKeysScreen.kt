@@ -1,25 +1,17 @@
 package com.dessalines.thumbkey.ui.components.settings.modifykeys
 
-import android.util.Log
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.outlined.QuestionMark
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,136 +22,134 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.dessalines.thumbkey.R
 import com.dessalines.thumbkey.db.AppSettingsViewModel
 import com.dessalines.thumbkey.db.DEFAULT_KEY_MODIFICATIONS
 import com.dessalines.thumbkey.db.KeyModificationsUpdate
-import com.dessalines.thumbkey.ui.components.common.TestOutTextField
-import com.dessalines.thumbkey.ui.components.settings.about.SettingsDivider
-import com.dessalines.thumbkey.utils.SimpleTopAppBar
-import com.dessalines.thumbkey.utils.TAG
+import com.dessalines.thumbkey.ui.components.settings.M3eNavigationRow
+import com.dessalines.thumbkey.ui.components.settings.M3eSegmentCard
+import com.dessalines.thumbkey.ui.components.settings.M3eTestSandboxCard
+import com.dessalines.thumbkey.ui.components.settings.M3eTone
+import com.dessalines.thumbkey.ui.components.settings.SegmentPosition
+import com.dessalines.thumbkey.ui.components.settings.SettingsM3eScaffold
+import com.dessalines.thumbkey.ui.components.settings.SettingsM3eSection
 import com.dessalines.thumbkey.utils.checkAllKeyboardModifications
 import com.dessalines.thumbkey.utils.openLink
 import kotlinx.coroutines.delay
-import me.zhanghai.compose.preference.Preference
-import me.zhanghai.compose.preference.ProvidePreferenceTheme
 
-const val MODIFY_KEYS_URL = "https://github.com/dessalines/thumb-key#modify-keys"
+const val MODIFY_KEYS_URL = "https://github.com/TenchMaviatorius2759/private-thumb-key/blob/main/FAQ.md"
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModifyKeysScreen(
     navController: NavController,
     appSettingsViewModel: AppSettingsViewModel,
 ) {
-    Log.d(TAG, "Got to modify keys activity")
-
-    val settings by appSettingsViewModel.appSettings.observeAsState()
-    var keyModifications = (settings?.keyModifications) ?: DEFAULT_KEY_MODIFICATIONS
-    var textState by remember { mutableStateOf(TextFieldValue(keyModifications)) }
-    var keyModificationsError = remember { mutableStateOf<String?>(null) }
-    var shouldTriggerKeyModificationsChange = false
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scrollState = rememberScrollState()
     val ctx = LocalContext.current
+    val settings by appSettingsViewModel.appSettings.observeAsState()
+    val savedMods = settings?.keyModifications ?: DEFAULT_KEY_MODIFICATIONS
+    var textState by remember { mutableStateOf(TextFieldValue(savedMods)) }
+    val keyModificationsError = remember { mutableStateOf<String?>(null) }
+    var dirty by remember { mutableStateOf(false) }
 
-    val keyMods = settings?.keyModifications
-    if (!keyMods.isNullOrEmpty()) {
-        checkAllKeyboardModifications(keyMods, keyModificationsError)
+    LaunchedEffect(savedMods) {
+        if (!dirty && textState.text != savedMods) {
+            textState = TextFieldValue(savedMods)
+        }
     }
 
-    fun updateKeyModifications() {
-        appSettingsViewModel.updateKeyModifications(
-            KeyModificationsUpdate(
-                id = 1,
-                keyModifications = keyModifications,
-            ),
-        )
+    LaunchedEffect(savedMods) {
+        if (savedMods.isEmpty()) {
+            keyModificationsError.value = null
+        } else {
+            checkAllKeyboardModifications(savedMods, keyModificationsError)
+        }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            SimpleTopAppBar(
-                text = stringResource(R.string.modify_keys),
-                navController = navController,
+    LaunchedEffect(textState.text) {
+        if (dirty) {
+            delay(300)
+            dirty = false
+            appSettingsViewModel.updateKeyModifications(
+                KeyModificationsUpdate(
+                    id = 1,
+                    keyModifications = textState.text,
+                ),
             )
-        },
-        content = { padding ->
-            Column(
-                modifier =
-                    Modifier
-                        .padding(padding)
-                        .verticalScroll(scrollState)
-                        .background(color = MaterialTheme.colorScheme.surface)
-                        .imePadding(),
-            ) {
-                ProvidePreferenceTheme {
-                    Preference(
-                        title = { Text(stringResource(R.string.how_to_modify_keys)) },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.QuestionMark,
-                                contentDescription = stringResource(R.string.how_to_modify_keys),
-                            )
-                        },
-                        onClick = {
-                            openLink(MODIFY_KEYS_URL, ctx)
-                        },
-                    )
-                    TextField(
-                        modifier =
-                            Modifier.fillMaxWidth(),
-                        value = textState,
-                        onValueChange = {
-                            // test that the value actually changed and not just cursor position
-                            shouldTriggerKeyModificationsChange = textState.text != it.text
-                            textState = it
-                        },
-                        placeholder = {
-                            Text(
-                                stringResource(
-                                    R.string.key_modification_placeholder,
-                                ),
-                            )
-                        },
-                        colors =
-                            TextFieldDefaults.colors(
-                                errorContainerColor = MaterialTheme.colorScheme.errorContainer,
-                            ),
-                        trailingIcon = {
-                            keyModificationsError.value?.let {
-                                Icon(
-                                    Icons.Filled.Error,
-                                    "error",
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                        },
-                        isError = keyModificationsError.value != null,
-                    )
-                    LaunchedEffect(key1 = textState) {
-                        if (shouldTriggerKeyModificationsChange) {
-                            // debounce the text input
-                            delay(300)
-                            keyModifications = textState.text
-                            shouldTriggerKeyModificationsChange = false
-                            updateKeyModifications()
-                        }
-                    }
-                    keyModificationsError.value?.let {
+        }
+    }
+
+    val statusText =
+        when {
+            keyModificationsError.value != null -> stringResource(R.string.yaml_status_error)
+            textState.text.isBlank() -> stringResource(R.string.yaml_status_empty)
+            else -> stringResource(R.string.yaml_status_valid)
+        }
+
+    SettingsM3eScaffold(
+        title = stringResource(R.string.modify_keys),
+        subtitle = "YAML · ${textState.text.encodeToByteArray().size} B",
+        navController = navController,
+        statusBadge = statusText,
+        statusBadgeActive = keyModificationsError.value == null,
+    ) {
+        SettingsM3eSection(
+            index = "01",
+            title = stringResource(R.string.settings_section_yaml_editor),
+        ) {
+            M3eNavigationRow(
+                title = stringResource(R.string.how_to_modify_keys),
+                subtitle = stringResource(R.string.settings_guide_subtitle),
+                icon = Icons.Outlined.QuestionMark,
+                iconTone = M3eTone.PRIMARY,
+                badgeText = "FAQ",
+                position = SegmentPosition.TOP,
+                onClick = { openLink(MODIFY_KEYS_URL, ctx) },
+            )
+            M3eSegmentCard(position = SegmentPosition.BOTTOM) {
+                OutlinedTextField(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
+                    value = textState,
+                    onValueChange = {
+                        if (textState.text != it.text) dirty = true
+                        textState = it
+                    },
+                    textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
+                    shape = RoundedCornerShape(16.dp),
+                    placeholder = {
                         Text(
-                            text = it,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = stringResource(R.string.key_modification_placeholder),
+                            fontFamily = FontFamily.Monospace,
                         )
-                    }
-                    SettingsDivider()
-                    TestOutTextField()
+                    },
+                    trailingIcon = {
+                        if (keyModificationsError.value != null) {
+                            Icon(
+                                imageVector = Icons.Filled.Error,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    },
+                    isError = keyModificationsError.value != null,
+                )
+                keyModificationsError.value?.let { errorMsg ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = errorMsg,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
                 }
             }
-        },
-    )
+        }
+
+        M3eTestSandboxCard()
+    }
 }

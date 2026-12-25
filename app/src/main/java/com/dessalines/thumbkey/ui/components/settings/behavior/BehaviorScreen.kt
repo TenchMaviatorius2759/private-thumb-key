@@ -1,12 +1,5 @@
 package com.dessalines.thumbkey.ui.components.settings.behavior
 
-import android.util.Log
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.automirrored.outlined.RotateLeft
@@ -20,23 +13,14 @@ import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material.icons.outlined.SwipeRight
 import androidx.compose.material.icons.outlined.UTurnRight
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.navigation.NavController
 import com.dessalines.thumbkey.R
 import com.dessalines.thumbkey.db.AppSettingsViewModel
@@ -57,29 +41,26 @@ import com.dessalines.thumbkey.db.DEFAULT_SLIDE_SPACEBAR_DEADZONE_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_SPACEBAR_MULTITAPS
 import com.dessalines.thumbkey.db.DEFAULT_SWITCH_IME_MODE
 import com.dessalines.thumbkey.db.DEFAULT_SWITCH_TO_LETTERS_AFTER_SPACE
-import com.dessalines.thumbkey.ui.components.common.TestOutTextField
-import com.dessalines.thumbkey.ui.components.settings.about.SettingsDivider
+import com.dessalines.thumbkey.ui.components.settings.M3eChoiceDialogRow
+import com.dessalines.thumbkey.ui.components.settings.M3eConnectedOptionRow
+import com.dessalines.thumbkey.ui.components.settings.M3eSliderRow
+import com.dessalines.thumbkey.ui.components.settings.M3eSwitchRow
+import com.dessalines.thumbkey.ui.components.settings.M3eTestSandboxCard
+import com.dessalines.thumbkey.ui.components.settings.M3eTone
+import com.dessalines.thumbkey.ui.components.settings.SegmentPosition
+import com.dessalines.thumbkey.ui.components.settings.SettingsM3eScaffold
+import com.dessalines.thumbkey.ui.components.settings.SettingsM3eSection
 import com.dessalines.thumbkey.utils.CircularDragAction
 import com.dessalines.thumbkey.utils.CursorAccelerationMode
 import com.dessalines.thumbkey.utils.ImeSwitchMode
-import com.dessalines.thumbkey.utils.SimpleTopAppBar
-import com.dessalines.thumbkey.utils.TAG
 import com.dessalines.thumbkey.utils.toBool
 import com.dessalines.thumbkey.utils.toInt
-import me.zhanghai.compose.preference.ListPreference
-import me.zhanghai.compose.preference.ListPreferenceType
-import me.zhanghai.compose.preference.ProvidePreferenceTheme
-import me.zhanghai.compose.preference.SliderPreference
-import me.zhanghai.compose.preference.SwitchPreference
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BehaviorScreen(
     navController: NavController,
     appSettingsViewModel: AppSettingsViewModel,
 ) {
-    Log.d(TAG, "Got to behavior activity")
-
     val settings by appSettingsViewModel.appSettings.observeAsState()
 
     var minSwipeLengthState = (settings?.minSwipeLength ?: DEFAULT_MIN_SWIPE_LENGTH).toFloat()
@@ -89,30 +70,41 @@ fun BehaviorScreen(
     var slideSensitivitySliderState by remember { mutableFloatStateOf(slideSensitivityState) }
 
     var slideCursorMovementModeState =
-        CursorAccelerationMode.entries[settings?.slideCursorMovementMode ?: DEFAULT_SLIDE_CURSOR_MOVEMENT_MODE]
+        CursorAccelerationMode.entries.getOrElse(
+            settings?.slideCursorMovementMode ?: DEFAULT_SLIDE_CURSOR_MOVEMENT_MODE,
+        ) { CursorAccelerationMode.LINEAR }
 
     var slideEnabledState = (settings?.slideEnabled ?: DEFAULT_SLIDE_ENABLED).toBool()
-    var slideSpacebarDeadzoneEnabledState = (settings?.slideSpacebarDeadzoneEnabled ?: DEFAULT_SLIDE_SPACEBAR_DEADZONE_ENABLED).toBool()
-    var slideBackspaceDeadzoneEnabledState = (settings?.slideBackspaceDeadzoneEnabled ?: DEFAULT_SLIDE_BACKSPACE_DEADZONE_ENABLED).toBool()
+    var slideSpacebarDeadzoneEnabledState =
+        (settings?.slideSpacebarDeadzoneEnabled ?: DEFAULT_SLIDE_SPACEBAR_DEADZONE_ENABLED).toBool()
+    var slideBackspaceDeadzoneEnabledState =
+        (settings?.slideBackspaceDeadzoneEnabled ?: DEFAULT_SLIDE_BACKSPACE_DEADZONE_ENABLED).toBool()
     var autoCapitalizeState = (settings?.autoCapitalize ?: DEFAULT_AUTO_CAPITALIZE).toBool()
     var spacebarMultiTapsState = (settings?.spacebarMultiTaps ?: DEFAULT_SPACEBAR_MULTITAPS).toBool()
     var switchToLettersAfterSpaceState =
         (settings?.switchToLettersAfterSpace ?: DEFAULT_SWITCH_TO_LETTERS_AFTER_SPACE).toBool()
-
     var dragReturnEnabledState = (settings?.dragReturnEnabled ?: DEFAULT_DRAG_RETURN_ENABLED).toBool()
     var circularDragEnabledState = (settings?.circularDragEnabled ?: DEFAULT_CIRCULAR_DRAG_ENABLED).toBool()
-    var clockwiseDragActionState = CircularDragAction.entries[settings?.clockwiseDragAction ?: DEFAULT_CLOCKWISE_DRAG_ACTION]
+    var clockwiseDragActionState =
+        CircularDragAction.entries.getOrElse(
+            settings?.clockwiseDragAction ?: DEFAULT_CLOCKWISE_DRAG_ACTION,
+        ) { CircularDragAction.OppositeCase }
     var counterclockwiseDragActionState =
-        CircularDragAction.entries[settings?.counterclockwiseDragAction ?: DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION]
+        CircularDragAction.entries.getOrElse(
+            settings?.counterclockwiseDragAction ?: DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION,
+        ) { CircularDragAction.Numeric }
     var ghostKeysEnabledState = (settings?.ghostKeysEnabled ?: DEFAULT_GHOST_KEYS_ENABLED).toBool()
     var slideHoldEnabledState = (settings?.slideHoldEnabled ?: DEFAULT_SLIDE_HOLD_ENABLED).toBool()
-    var switchImeModeState = ImeSwitchMode.entries[settings?.switchImeMode ?: DEFAULT_SWITCH_IME_MODE]
+    var switchImeModeState =
+        ImeSwitchMode.entries.getOrElse(
+            settings?.switchImeMode ?: DEFAULT_SWITCH_IME_MODE,
+        ) { ImeSwitchMode.Picker }
 
-    val snackbarHostState = remember { SnackbarHostState() }
-
-    val scrollState = rememberScrollState()
-
-    val resources = LocalResources.current
+    LaunchedEffect(settings) {
+        val current = settings ?: return@LaunchedEffect
+        minSwipeLengthSliderState = current.minSwipeLength.toFloat()
+        slideSensitivitySliderState = current.slideSensitivity.toFloat()
+    }
 
     fun updateBehavior() {
         appSettingsViewModel.updateBehavior(
@@ -138,382 +130,240 @@ fun BehaviorScreen(
         )
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            SimpleTopAppBar(
-                text = stringResource(R.string.behavior),
-                navController = navController,
+    SettingsM3eScaffold(
+        title = stringResource(R.string.behavior),
+        subtitle = "SWIPE ${minSwipeLengthSliderState.toInt()} · SLIDE ${slideSensitivitySliderState.toInt()}",
+        navController = navController,
+    ) {
+        SettingsM3eSection(
+            index = "01",
+            title = stringResource(R.string.settings_section_typing),
+        ) {
+            M3eSwitchRow(
+                title = stringResource(R.string.auto_capitalize),
+                icon = Icons.Outlined.Abc,
+                iconTone = M3eTone.PRIMARY,
+                checked = autoCapitalizeState,
+                position = SegmentPosition.TOP,
+                onCheckedChange = {
+                    autoCapitalizeState = it
+                    updateBehavior()
+                },
             )
-        },
-        content = { padding ->
-            Column(
-                modifier =
-                    Modifier
-                        .padding(padding)
-                        .verticalScroll(scrollState)
-                        .background(color = MaterialTheme.colorScheme.surface)
-                        .imePadding(),
-            ) {
-                ProvidePreferenceTheme {
-                    SwitchPreference(
-                        value = autoCapitalizeState,
-                        onValueChange = {
-                            autoCapitalizeState = it
-                            updateBehavior()
-                        },
-                        title = {
-                            Text(stringResource(R.string.auto_capitalize))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Abc,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SwitchPreference(
-                        value = spacebarMultiTapsState,
-                        onValueChange = {
-                            spacebarMultiTapsState = it
-                            updateBehavior()
-                        },
-                        title = {
-                            Text(stringResource(R.string.spacebar_multitaps))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.SpaceBar,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SwitchPreference(
-                        value = switchToLettersAfterSpaceState,
-                        onValueChange = {
-                            switchToLettersAfterSpaceState = it
-                            updateBehavior()
-                        },
-                        title = {
-                            Text(stringResource(R.string.switch_to_letters_after_space))
-                        },
-                        summary = {
-                            Text(stringResource(R.string.switch_to_letters_after_space_description))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Abc,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SliderPreference(
-                        value = minSwipeLengthState,
-                        sliderValue = minSwipeLengthSliderState,
-                        onValueChange = {
-                            minSwipeLengthState = it
-                            updateBehavior()
-                        },
-                        onSliderValueChange = { minSwipeLengthSliderState = it },
-                        valueRange = 0f..200f,
-                        title = {
-                            val minSwipeLengthStr =
-                                stringResource(
-                                    R.string.min_swipe_length,
-                                    minSwipeLengthSliderState.toInt().toString(),
-                                )
-                            Text(minSwipeLengthStr)
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Swipe,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SettingsDivider()
-                    SwitchPreference(
-                        value = slideEnabledState,
-                        onValueChange = {
-                            slideEnabledState = it
-                            if (slideHoldEnabledState) {
-                                slideHoldEnabledState = false
-                            }
-                            updateBehavior()
-                        },
-                        title = {
-                            Text(stringResource(R.string.slide_enable))
-                        },
-                        summary = {
-                            Text(stringResource(R.string.slide_enable_description))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.SpaceBar,
-                                contentDescription = stringResource(R.string.slide_enable),
-                            )
-                        },
-                    )
-                    ListPreference(
-                        enabled = slideEnabledState,
-                        type = ListPreferenceType.DROPDOWN_MENU,
-                        value = slideCursorMovementModeState,
-                        onValueChange = {
-                            slideCursorMovementModeState = it
-                            updateBehavior()
-                        },
-                        values = CursorAccelerationMode.entries,
-                        valueToText = {
-                            AnnotatedString(resources.getString(it.resId))
-                        },
-                        title = {
-                            Text(stringResource(R.string.slide_cursor_movement_mode))
-                        },
-                        summary = {
-                            val description =
-                                when (slideCursorMovementModeState) {
-                                    CursorAccelerationMode.LINEAR -> R.string.slide_mode_linear_description
-                                    CursorAccelerationMode.QUADRATIC -> R.string.slide_mode_quadratic_description
-                                    CursorAccelerationMode.THRESHOLD -> R.string.slide_mode_threshold_description
-                                    CursorAccelerationMode.CONSTANT -> R.string.slide_mode_constant_description
-                                    CursorAccelerationMode.PRECISE -> R.string.slide_mode_precise_description
-                                }
-                            Text(
-                                stringResource(slideCursorMovementModeState.resId) + ". " +
-                                    stringResource(description),
-                            )
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.SwapHoriz,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SliderPreference(
-                        valueRange = 1f..50f,
-                        value = slideSensitivityState,
-                        sliderValue = slideSensitivitySliderState,
-                        onSliderValueChange = { slideSensitivitySliderState = it },
-                        onValueChange = {
-                            slideSensitivityState = it
-                            updateBehavior()
-                        },
-                        enabled = slideEnabledState,
-                        title = {
-                            val slideSensitivityStr =
-                                stringResource(
-                                    R.string.slide_sensitivity,
-                                    slideSensitivitySliderState
-                                        .toInt()
-                                        .toString(),
-                                )
-                            Text(slideSensitivityStr)
-                        },
-                        summary = {
-                            Text(stringResource(R.string.slide_sensitivity_description))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.SwapHoriz,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SwitchPreference(
-                        value = slideSpacebarDeadzoneEnabledState,
-                        onValueChange = {
-                            slideSpacebarDeadzoneEnabledState = it
-                            updateBehavior()
-                        },
-                        enabled = slideEnabledState,
-                        title = {
-                            Text(stringResource(R.string.slide_spacebar_deadzone_enable))
-                        },
-                        summary = {
-                            Text(stringResource(R.string.slide_spacebar_deadzone_description))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.SpaceBar,
-                                contentDescription = stringResource(R.string.slide_spacebar_deadzone_enable),
-                            )
-                        },
-                    )
-                    SwitchPreference(
-                        value = slideBackspaceDeadzoneEnabledState,
-                        onValueChange = {
-                            slideBackspaceDeadzoneEnabledState = it
-                            updateBehavior()
-                        },
-                        enabled = slideEnabledState,
-                        title = {
-                            Text(stringResource(R.string.slide_backspace_deadzone_enable))
-                        },
-                        summary = {
-                            Text(stringResource(R.string.slide_backspace_deadzone_description))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Backspace,
-                                contentDescription = stringResource(R.string.slide_backspace_deadzone_enable),
-                            )
-                        },
-                    )
-                    SwitchPreference(
-                        value = slideHoldEnabledState,
-                        onValueChange = {
-                            slideHoldEnabledState = it
-                            if (slideEnabledState) {
-                                slideEnabledState = false
-                            }
+            M3eSwitchRow(
+                title = stringResource(R.string.spacebar_multitaps),
+                icon = Icons.Outlined.SpaceBar,
+                checked = spacebarMultiTapsState,
+                position = SegmentPosition.MIDDLE,
+                onCheckedChange = {
+                    spacebarMultiTapsState = it
+                    updateBehavior()
+                },
+            )
+            M3eSwitchRow(
+                title = stringResource(R.string.switch_to_letters_after_space),
+                subtitle = stringResource(R.string.switch_to_letters_after_space_description),
+                icon = Icons.Outlined.Abc,
+                checked = switchToLettersAfterSpaceState,
+                position = SegmentPosition.MIDDLE,
+                onCheckedChange = {
+                    switchToLettersAfterSpaceState = it
+                    updateBehavior()
+                },
+            )
+            M3eSliderRow(
+                title = stringResource(R.string.min_swipe_length, minSwipeLengthSliderState.toInt().toString()),
+                icon = Icons.Outlined.Swipe,
+                value = minSwipeLengthSliderState,
+                valueRange = 0f..200f,
+                valueBadge = "${minSwipeLengthSliderState.toInt()} px",
+                position = SegmentPosition.BOTTOM,
+                onValueChange = { minSwipeLengthSliderState = it },
+                onValueChangeFinished = {
+                    minSwipeLengthState = minSwipeLengthSliderState
+                    updateBehavior()
+                },
+            )
+        }
 
-                            updateBehavior()
-                        },
-                        title = {
-                            Text(stringResource(R.string.slide_hold_enable))
-                        },
-                        summary = {
-                            Text(stringResource(R.string.slide_hold_description))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.SwipeRight,
-                                contentDescription = stringResource(R.string.slide_hold_enable),
-                            )
-                        },
-                    )
-                    SettingsDivider()
-                    SwitchPreference(
-                        value = dragReturnEnabledState,
-                        onValueChange = {
-                            dragReturnEnabledState = it
-                            updateBehavior()
-                        },
-                        title = {
-                            Text(stringResource(R.string.drag_return_enable))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.UTurnRight,
-                                contentDescription = stringResource(R.string.drag_return_enable),
-                            )
-                        },
-                    )
-                    SwitchPreference(
-                        value = circularDragEnabledState,
-                        onValueChange = {
-                            circularDragEnabledState = it
-                            updateBehavior()
-                        },
-                        title = {
-                            Text(stringResource(R.string.circular_drag_enable))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Circle,
-                                contentDescription = stringResource(R.string.circular_drag_enable),
-                            )
-                        },
-                    )
-                    ListPreference(
-                        enabled = circularDragEnabledState,
-                        type = ListPreferenceType.DROPDOWN_MENU,
-                        value = clockwiseDragActionState,
-                        onValueChange = {
-                            clockwiseDragActionState = it
-                            updateBehavior()
-                        },
-                        values = CircularDragAction.entries,
-                        valueToText = {
-                            AnnotatedString(resources.getString(it.resId))
-                        },
-                        title = {
-                            Text(stringResource(R.string.clockwise_drag_action))
-                        },
-                        summary = {
-                            Text(stringResource(clockwiseDragActionState.resId))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.RotateRight,
-                                contentDescription = stringResource(R.string.clockwise_drag_action),
-                            )
-                        },
-                    )
-                    ListPreference(
-                        enabled = circularDragEnabledState,
-                        type = ListPreferenceType.DROPDOWN_MENU,
-                        value = counterclockwiseDragActionState,
-                        onValueChange = {
-                            counterclockwiseDragActionState = it
-                            updateBehavior()
-                        },
-                        values = CircularDragAction.entries,
-                        valueToText = {
-                            AnnotatedString(resources.getString(it.resId))
-                        },
-                        title = {
-                            Text(stringResource(R.string.counterclockwise_drag_action))
-                        },
-                        summary = {
-                            Text(stringResource(counterclockwiseDragActionState.resId))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.RotateLeft,
-                                contentDescription = stringResource(R.string.counterclockwise_drag_action),
-                            )
-                        },
-                    )
-                    SwitchPreference(
-                        value = ghostKeysEnabledState,
-                        onValueChange = {
-                            ghostKeysEnabledState = it
-                            updateBehavior()
-                        },
-                        title = {
-                            Text(stringResource(R.string.ghost_keys_enable))
-                        },
-                        summary = {
-                            Text(stringResource(R.string.ghost_keys_description))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.BorderInner,
-                                contentDescription = stringResource(R.string.ghost_keys_enable),
-                            )
-                        },
-                    )
-                    SettingsDivider()
-                    ListPreference(
-                        type = ListPreferenceType.DROPDOWN_MENU,
-                        value = switchImeModeState,
-                        onValueChange = {
-                            switchImeModeState = it
-                            updateBehavior()
-                        },
-                        values = ImeSwitchMode.entries,
-                        valueToText = {
-                            AnnotatedString(resources.getString(it.resId))
-                        },
-                        title = {
-                            Text(stringResource(R.string.ime_switch_mode))
-                        },
-                        summary = {
-                            Text(stringResource(switchImeModeState.resId))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Keyboard,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SettingsDivider()
-                    TestOutTextField()
-                }
-            }
-        },
-    )
+        SettingsM3eSection(
+            index = "02",
+            title = stringResource(R.string.settings_section_sliding),
+            meta = if (slideEnabledState) slideCursorMovementModeState.name else stringResource(R.string.settings_off_short),
+        ) {
+            M3eSwitchRow(
+                title = stringResource(R.string.slide_enable),
+                subtitle = stringResource(R.string.slide_enable_description),
+                icon = Icons.Outlined.SpaceBar,
+                iconTone = M3eTone.TERTIARY,
+                checked = slideEnabledState,
+                position = SegmentPosition.TOP,
+                onCheckedChange = {
+                    slideEnabledState = it
+                    if (slideHoldEnabledState) slideHoldEnabledState = false
+                    updateBehavior()
+                },
+            )
+            M3eChoiceDialogRow(
+                title = stringResource(R.string.slide_cursor_movement_mode),
+                subtitle = stringResource(slideModeDescriptionRes(slideCursorMovementModeState)),
+                icon = Icons.Outlined.SwapHoriz,
+                iconTone = M3eTone.PRIMARY,
+                options = CursorAccelerationMode.entries,
+                selected = slideCursorMovementModeState,
+                optionLabel = { stringResource(it.resId) },
+                optionDescription = { stringResource(slideModeDescriptionRes(it)) },
+                enabled = slideEnabledState,
+                position = SegmentPosition.MIDDLE,
+                onSelect = {
+                    slideCursorMovementModeState = it
+                    updateBehavior()
+                },
+            )
+            M3eSliderRow(
+                title = stringResource(R.string.slide_sensitivity, slideSensitivitySliderState.toInt().toString()),
+                subtitle = stringResource(R.string.slide_sensitivity_description),
+                icon = Icons.Outlined.SwapHoriz,
+                value = slideSensitivitySliderState,
+                valueRange = 1f..50f,
+                valueBadge = slideSensitivitySliderState.toInt().toString(),
+                enabled = slideEnabledState,
+                position = SegmentPosition.MIDDLE,
+                onValueChange = { slideSensitivitySliderState = it },
+                onValueChangeFinished = {
+                    slideSensitivityState = slideSensitivitySliderState
+                    updateBehavior()
+                },
+            )
+            M3eSwitchRow(
+                title = stringResource(R.string.slide_spacebar_deadzone_enable),
+                subtitle = stringResource(R.string.slide_spacebar_deadzone_description),
+                icon = Icons.Outlined.SpaceBar,
+                checked = slideSpacebarDeadzoneEnabledState,
+                enabled = slideEnabledState,
+                position = SegmentPosition.MIDDLE,
+                onCheckedChange = {
+                    slideSpacebarDeadzoneEnabledState = it
+                    updateBehavior()
+                },
+            )
+            M3eSwitchRow(
+                title = stringResource(R.string.slide_backspace_deadzone_enable),
+                subtitle = stringResource(R.string.slide_backspace_deadzone_description),
+                icon = Icons.AutoMirrored.Outlined.Backspace,
+                checked = slideBackspaceDeadzoneEnabledState,
+                enabled = slideEnabledState,
+                position = SegmentPosition.MIDDLE,
+                onCheckedChange = {
+                    slideBackspaceDeadzoneEnabledState = it
+                    updateBehavior()
+                },
+            )
+            M3eSwitchRow(
+                title = stringResource(R.string.slide_hold_enable),
+                subtitle = stringResource(R.string.slide_hold_description),
+                icon = Icons.Outlined.SwipeRight,
+                checked = slideHoldEnabledState,
+                position = SegmentPosition.BOTTOM,
+                onCheckedChange = {
+                    slideHoldEnabledState = it
+                    if (slideEnabledState) slideEnabledState = false
+                    updateBehavior()
+                },
+            )
+        }
+
+        SettingsM3eSection(
+            index = "03",
+            title = stringResource(R.string.settings_section_gestures),
+        ) {
+            M3eSwitchRow(
+                title = stringResource(R.string.drag_return_enable),
+                icon = Icons.Outlined.UTurnRight,
+                checked = dragReturnEnabledState,
+                position = SegmentPosition.TOP,
+                onCheckedChange = {
+                    dragReturnEnabledState = it
+                    updateBehavior()
+                },
+            )
+            M3eSwitchRow(
+                title = stringResource(R.string.circular_drag_enable),
+                icon = Icons.Outlined.Circle,
+                checked = circularDragEnabledState,
+                position = SegmentPosition.MIDDLE,
+                onCheckedChange = {
+                    circularDragEnabledState = it
+                    updateBehavior()
+                },
+            )
+            M3eConnectedOptionRow(
+                title = stringResource(R.string.clockwise_drag_action),
+                icon = Icons.AutoMirrored.Outlined.RotateRight,
+                options = CircularDragAction.entries,
+                selected = clockwiseDragActionState,
+                optionLabel = { stringResource(it.resId) },
+                enabled = circularDragEnabledState,
+                position = SegmentPosition.MIDDLE,
+                onSelect = {
+                    clockwiseDragActionState = it
+                    updateBehavior()
+                },
+            )
+            M3eConnectedOptionRow(
+                title = stringResource(R.string.counterclockwise_drag_action),
+                icon = Icons.AutoMirrored.Outlined.RotateLeft,
+                options = CircularDragAction.entries,
+                selected = counterclockwiseDragActionState,
+                optionLabel = { stringResource(it.resId) },
+                enabled = circularDragEnabledState,
+                position = SegmentPosition.MIDDLE,
+                onSelect = {
+                    counterclockwiseDragActionState = it
+                    updateBehavior()
+                },
+            )
+            M3eSwitchRow(
+                title = stringResource(R.string.ghost_keys_enable),
+                subtitle = stringResource(R.string.ghost_keys_description),
+                icon = Icons.Outlined.BorderInner,
+                checked = ghostKeysEnabledState,
+                position = SegmentPosition.BOTTOM,
+                onCheckedChange = {
+                    ghostKeysEnabledState = it
+                    updateBehavior()
+                },
+            )
+        }
+
+        SettingsM3eSection(
+            index = "04",
+            title = stringResource(R.string.settings_section_ime),
+        ) {
+            M3eConnectedOptionRow(
+                title = stringResource(R.string.ime_switch_mode),
+                icon = Icons.Outlined.Keyboard,
+                iconTone = M3eTone.PRIMARY,
+                options = ImeSwitchMode.entries,
+                selected = switchImeModeState,
+                optionLabel = { stringResource(it.resId) },
+                position = SegmentPosition.SINGLE,
+                onSelect = {
+                    switchImeModeState = it
+                    updateBehavior()
+                },
+            )
+        }
+
+        M3eTestSandboxCard()
+    }
 }
+
+private fun slideModeDescriptionRes(mode: CursorAccelerationMode): Int =
+    when (mode) {
+        CursorAccelerationMode.LINEAR -> R.string.slide_mode_linear_description
+        CursorAccelerationMode.QUADRATIC -> R.string.slide_mode_quadratic_description
+        CursorAccelerationMode.THRESHOLD -> R.string.slide_mode_threshold_description
+        CursorAccelerationMode.CONSTANT -> R.string.slide_mode_constant_description
+        CursorAccelerationMode.PRECISE -> R.string.slide_mode_precise_description
+    }

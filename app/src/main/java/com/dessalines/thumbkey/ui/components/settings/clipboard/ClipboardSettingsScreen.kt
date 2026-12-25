@@ -1,40 +1,24 @@
 package com.dessalines.thumbkey.ui.components.settings.clipboard
 
-import android.util.Log
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.DataArray
 import androidx.compose.material.icons.outlined.DiscFull
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.HourglassTop
 import androidx.compose.material.icons.outlined.Numbers
 import androidx.compose.material.icons.outlined.Password
 import androidx.compose.material.icons.outlined.VerticalAlignTop
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
@@ -53,14 +37,15 @@ import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_SIZE_LIMIT_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_USE_PRIVATE_CLIPBOARD
 import com.dessalines.thumbkey.db.MAX_CLIPBOARD_MAX_SIZE
 import com.dessalines.thumbkey.db.MIN_CLIPBOARD_MAX_SIZE
+import com.dessalines.thumbkey.ui.components.settings.M3eSliderRow
+import com.dessalines.thumbkey.ui.components.settings.M3eSwitchRow
+import com.dessalines.thumbkey.ui.components.settings.M3eTone
+import com.dessalines.thumbkey.ui.components.settings.SegmentPosition
+import com.dessalines.thumbkey.ui.components.settings.SettingsM3eScaffold
+import com.dessalines.thumbkey.ui.components.settings.SettingsM3eSection
 import com.dessalines.thumbkey.utils.PlusSettings
-import com.dessalines.thumbkey.utils.SimpleTopAppBar
-import com.dessalines.thumbkey.utils.TAG
 import com.dessalines.thumbkey.utils.toBool
 import com.dessalines.thumbkey.utils.toInt
-import me.zhanghai.compose.preference.ProvidePreferenceTheme
-import me.zhanghai.compose.preference.SliderPreference
-import me.zhanghai.compose.preference.SwitchPreference
 
 enum class CleanupDuration(
     val minutes: Int,
@@ -86,15 +71,13 @@ enum class CleanupDuration(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClipboardSettingsScreen(
     navController: NavController,
     appSettingsViewModel: AppSettingsViewModel,
     clipboardRepository: ClipboardRepository?,
 ) {
-    Log.d(TAG, "Got to clipboard settings activity")
-
+    val ctx = LocalContext.current
     val settings by appSettingsViewModel.appSettings.observeAsState()
     var clipboardHistoryEnabledState =
         (settings?.clipboardHistoryEnabled ?: DEFAULT_CLIPBOARD_HISTORY_ENABLED).toBool()
@@ -107,7 +90,6 @@ fun ClipboardSettingsScreen(
     }
     var clipboardSizeLimitEnabledState =
         (settings?.clipboardSizeLimitEnabled ?: DEFAULT_CLIPBOARD_SIZE_LIMIT_ENABLED).toBool()
-    // Float is required because SliderPreference uses float values for the slider position
     var clipboardMaxSizeState =
         (settings?.clipboardMaxSize ?: DEFAULT_CLIPBOARD_MAX_SIZE).toFloat()
     var clipboardMaxSizeSliderState by remember { mutableFloatStateOf(clipboardMaxSizeState) }
@@ -119,11 +101,14 @@ fun ClipboardSettingsScreen(
         (settings?.clipboardMoveToTopOnPaste ?: DEFAULT_CLIPBOARD_MOVE_TO_TOP_ON_PASTE).toBool()
     var usePrivateClipboardState =
         (settings?.usePrivateClipboard ?: DEFAULT_USE_PRIVATE_CLIPBOARD).toBool()
-    val ctx = LocalContext.current
     var saveSensitiveClipsState by remember { mutableStateOf(PlusSettings.saveSensitiveClips(ctx)) }
 
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scrollState = rememberScrollState()
+    LaunchedEffect(settings) {
+        val current = settings ?: return@LaunchedEffect
+        clipboardCleanupSliderState = CleanupDuration.fromMinutes(current.clipboardCleanupAfterMinutes).ordinal.toFloat()
+        clipboardMaxSizeSliderState = current.clipboardMaxSize.toFloat()
+        saveSensitiveClipsState = PlusSettings.saveSensitiveClips(ctx)
+    }
 
     fun updateClipboardSettings() {
         appSettingsViewModel.updateClipboardSettings(
@@ -144,237 +129,167 @@ fun ClipboardSettingsScreen(
         }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            SimpleTopAppBar(
-                text = stringResource(R.string.clipboard_history),
-                navController = navController,
+    val previewDuration = CleanupDuration.fromIndex(clipboardCleanupSliderState.toInt())
+
+    SettingsM3eScaffold(
+        title = stringResource(R.string.clipboard_history),
+        subtitle = "M3E 2×N · MAX ${clipboardMaxSizeSliderState.toInt()}",
+        navController = navController,
+    ) {
+        SettingsM3eSection(
+            index = "01",
+            title = stringResource(R.string.settings_section_clip_storage),
+            meta =
+                if (clipboardHistoryEnabledState) {
+                    "MAX ${clipboardMaxSizeSliderState.toInt()}"
+                } else {
+                    stringResource(R.string.settings_off_short)
+                },
+        ) {
+            M3eSwitchRow(
+                title = stringResource(R.string.clipboard_history_enabled),
+                subtitle = stringResource(R.string.clipboard_history_enabled_description),
+                icon = Icons.Outlined.ContentPaste,
+                iconTone = M3eTone.TERTIARY,
+                checked = clipboardHistoryEnabledState,
+                position = SegmentPosition.TOP,
+                onCheckedChange = {
+                    clipboardHistoryEnabledState = it
+                    updateClipboardSettings()
+                },
             )
-        },
-        content = { padding ->
-            Column(
-                modifier =
-                    Modifier
-                        .padding(padding)
-                        .verticalScroll(scrollState)
-                        .background(color = MaterialTheme.colorScheme.surface)
-                        .imePadding(),
-            ) {
-                ProvidePreferenceTheme {
-                    SwitchPreference(
-                        value = clipboardHistoryEnabledState,
-                        onValueChange = {
-                            clipboardHistoryEnabledState = it
-                            updateClipboardSettings()
-                        },
-                        title = {
-                            Text(stringResource(R.string.clipboard_history_enabled))
-                        },
-                        summary = {
-                            Text(stringResource(R.string.clipboard_history_enabled_description))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.ContentPaste,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SwitchPreference(
-                        value = clipboardAutoCleanupEnabledState,
-                        onValueChange = {
-                            clipboardAutoCleanupEnabledState = it
-                            updateClipboardSettings()
-                        },
-                        enabled = clipboardHistoryEnabledState,
-                        title = {
-                            Text(stringResource(R.string.clipboard_auto_cleanup))
-                        },
-                        summary = {
-                            Text(stringResource(R.string.clipboard_auto_cleanup_description))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.CleaningServices,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SliderPreference(
-                        value = clipboardCleanupDuration.ordinal.toFloat(),
-                        sliderValue = clipboardCleanupSliderState,
-                        onValueChange = {
-                            clipboardCleanupDuration = CleanupDuration.fromIndex(it.toInt())
-                            updateClipboardSettings()
-                        },
-                        onSliderValueChange = { clipboardCleanupSliderState = it },
-                        valueRange = 0f..(CleanupDuration.entries.size - 1).toFloat(),
-                        valueSteps = CleanupDuration.entries.size - 2,
-                        enabled = clipboardHistoryEnabledState && clipboardAutoCleanupEnabledState,
-                        title = {
-                            val duration = CleanupDuration.fromIndex(clipboardCleanupSliderState.toInt())
-                            Text(
-                                stringResource(
-                                    R.string.clipboard_cleanup_after,
-                                    stringResource(duration.displayNameResId),
-                                ),
-                            )
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.HourglassTop,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SwitchPreference(
-                        value = clipboardSizeLimitEnabledState,
-                        onValueChange = {
-                            clipboardSizeLimitEnabledState = it
-                            updateClipboardSettings()
-                        },
-                        enabled = clipboardHistoryEnabledState,
-                        title = {
-                            Text(stringResource(R.string.clipboard_size_limit))
-                        },
-                        summary = {
-                            Text(stringResource(R.string.clipboard_size_limit_description))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.DiscFull,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SliderPreference(
-                        value = clipboardMaxSizeState,
-                        sliderValue = clipboardMaxSizeSliderState,
-                        onValueChange = {
-                            clipboardMaxSizeState = it
-                            updateClipboardSettings()
-                        },
-                        onSliderValueChange = { clipboardMaxSizeSliderState = it },
-                        valueRange = MIN_CLIPBOARD_MAX_SIZE.toFloat()..MAX_CLIPBOARD_MAX_SIZE.toFloat(),
-                        enabled = clipboardHistoryEnabledState && clipboardSizeLimitEnabledState,
-                        title = {
-                            Text(
-                                stringResource(
-                                    R.string.clipboard_max_size,
-                                    clipboardMaxSizeSliderState.toInt(),
-                                ),
-                            )
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.DataArray,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SwitchPreference(
-                        value = clipboardShowCharacterCountState,
-                        onValueChange = {
-                            clipboardShowCharacterCountState = it
-                            updateClipboardSettings()
-                        },
-                        enabled = clipboardHistoryEnabledState,
-                        title = {
-                            Text(stringResource(R.string.clipboard_show_character_count))
-                        },
-                        summary = {
-                            Text(stringResource(R.string.clipboard_show_character_count_description))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Numbers,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SwitchPreference(
-                        value = clipboardShowCopiedAtState,
-                        onValueChange = {
-                            clipboardShowCopiedAtState = it
-                            updateClipboardSettings()
-                        },
-                        enabled = clipboardHistoryEnabledState,
-                        title = {
-                            Text(stringResource(R.string.clipboard_show_copied_at))
-                        },
-                        summary = {
-                            Text(stringResource(R.string.clipboard_show_copied_at_description))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.AccessTime,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SwitchPreference(
-                        value = clipboardMoveToTopOnPasteState,
-                        onValueChange = {
-                            clipboardMoveToTopOnPasteState = it
-                            updateClipboardSettings()
-                        },
-                        enabled = clipboardHistoryEnabledState,
-                        title = {
-                            Text(stringResource(R.string.clipboard_move_to_top_on_paste))
-                        },
-                        summary = {
-                            Text(stringResource(R.string.clipboard_move_to_top_on_paste_description))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.VerticalAlignTop,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SwitchPreference(
-                        value = usePrivateClipboardState,
-                        onValueChange = {
-                            usePrivateClipboardState = it
-                            updateClipboardSettings()
-                        },
-                        enabled = clipboardHistoryEnabledState,
-                        title = {
-                            Text(stringResource(R.string.use_private_clipboard))
-                        },
-                        summary = {
-                            Text(stringResource(R.string.use_private_clipboard_description))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.VisibilityOff,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                    SwitchPreference(
-                        value = saveSensitiveClipsState,
-                        onValueChange = {
-                            saveSensitiveClipsState = it
-                            PlusSettings.setSaveSensitiveClips(ctx, it)
-                        },
-                        enabled = clipboardHistoryEnabledState,
-                        title = {
-                            Text(stringResource(R.string.save_sensitive_clips))
-                        },
-                        summary = {
-                            Text(stringResource(R.string.save_sensitive_clips_description))
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Password,
-                                contentDescription = null,
-                            )
-                        },
-                    )
-                }
-            }
-        },
-    )
+            M3eSwitchRow(
+                title = stringResource(R.string.clipboard_auto_cleanup),
+                subtitle = stringResource(R.string.clipboard_auto_cleanup_description),
+                icon = Icons.Outlined.CleaningServices,
+                checked = clipboardAutoCleanupEnabledState,
+                enabled = clipboardHistoryEnabledState,
+                position = SegmentPosition.MIDDLE,
+                onCheckedChange = {
+                    clipboardAutoCleanupEnabledState = it
+                    updateClipboardSettings()
+                },
+            )
+            M3eSliderRow(
+                title =
+                    stringResource(
+                        R.string.clipboard_cleanup_after,
+                        stringResource(previewDuration.displayNameResId),
+                    ),
+                icon = Icons.Outlined.HourglassTop,
+                value = clipboardCleanupSliderState,
+                valueRange = 0f..(CleanupDuration.entries.size - 1).toFloat(),
+                steps = CleanupDuration.entries.size - 2,
+                valueBadge = stringResource(previewDuration.displayNameResId),
+                enabled = clipboardHistoryEnabledState && clipboardAutoCleanupEnabledState,
+                position = SegmentPosition.MIDDLE,
+                onValueChange = { clipboardCleanupSliderState = it },
+                onValueChangeFinished = {
+                    clipboardCleanupDuration = CleanupDuration.fromIndex(clipboardCleanupSliderState.toInt())
+                    updateClipboardSettings()
+                },
+            )
+            M3eSwitchRow(
+                title = stringResource(R.string.clipboard_size_limit),
+                subtitle = stringResource(R.string.clipboard_size_limit_description),
+                icon = Icons.Outlined.DiscFull,
+                checked = clipboardSizeLimitEnabledState,
+                enabled = clipboardHistoryEnabledState,
+                position = SegmentPosition.MIDDLE,
+                onCheckedChange = {
+                    clipboardSizeLimitEnabledState = it
+                    updateClipboardSettings()
+                },
+            )
+            M3eSliderRow(
+                title = stringResource(R.string.clipboard_max_size, clipboardMaxSizeSliderState.toInt()),
+                icon = Icons.Outlined.DataArray,
+                value = clipboardMaxSizeSliderState,
+                valueRange = MIN_CLIPBOARD_MAX_SIZE.toFloat()..MAX_CLIPBOARD_MAX_SIZE.toFloat(),
+                valueBadge = clipboardMaxSizeSliderState.toInt().toString(),
+                enabled = clipboardHistoryEnabledState && clipboardSizeLimitEnabledState,
+                position = SegmentPosition.BOTTOM,
+                onValueChange = { clipboardMaxSizeSliderState = it },
+                onValueChangeFinished = {
+                    clipboardMaxSizeState = clipboardMaxSizeSliderState
+                    updateClipboardSettings()
+                },
+            )
+        }
+
+        SettingsM3eSection(
+            index = "02",
+            title = stringResource(R.string.settings_section_clip_interface),
+        ) {
+            M3eSwitchRow(
+                title = stringResource(R.string.clipboard_show_character_count),
+                subtitle = stringResource(R.string.clipboard_show_character_count_description),
+                icon = Icons.Outlined.Numbers,
+                iconTone = M3eTone.PRIMARY,
+                checked = clipboardShowCharacterCountState,
+                enabled = clipboardHistoryEnabledState,
+                position = SegmentPosition.TOP,
+                onCheckedChange = {
+                    clipboardShowCharacterCountState = it
+                    updateClipboardSettings()
+                },
+            )
+            M3eSwitchRow(
+                title = stringResource(R.string.clipboard_show_copied_at),
+                subtitle = stringResource(R.string.clipboard_show_copied_at_description),
+                icon = Icons.Outlined.AccessTime,
+                iconTone = M3eTone.PRIMARY,
+                checked = clipboardShowCopiedAtState,
+                enabled = clipboardHistoryEnabledState,
+                position = SegmentPosition.MIDDLE,
+                onCheckedChange = {
+                    clipboardShowCopiedAtState = it
+                    updateClipboardSettings()
+                },
+            )
+            M3eSwitchRow(
+                title = stringResource(R.string.clipboard_move_to_top_on_paste),
+                subtitle = stringResource(R.string.clipboard_move_to_top_on_paste_description),
+                icon = Icons.Outlined.VerticalAlignTop,
+                checked = clipboardMoveToTopOnPasteState,
+                enabled = clipboardHistoryEnabledState,
+                position = SegmentPosition.BOTTOM,
+                onCheckedChange = {
+                    clipboardMoveToTopOnPasteState = it
+                    updateClipboardSettings()
+                },
+            )
+        }
+
+        SettingsM3eSection(
+            index = "03",
+            title = stringResource(R.string.settings_section_clip_privacy),
+        ) {
+            M3eSwitchRow(
+                title = stringResource(R.string.use_private_clipboard),
+                subtitle = stringResource(R.string.use_private_clipboard_description),
+                icon = Icons.Outlined.VisibilityOff,
+                checked = usePrivateClipboardState,
+                enabled = clipboardHistoryEnabledState,
+                position = SegmentPosition.TOP,
+                onCheckedChange = {
+                    usePrivateClipboardState = it
+                    updateClipboardSettings()
+                },
+            )
+            M3eSwitchRow(
+                title = stringResource(R.string.save_sensitive_clips),
+                subtitle = stringResource(R.string.save_sensitive_clips_description),
+                icon = Icons.Outlined.Password,
+                iconTone = M3eTone.TERTIARY,
+                checked = saveSensitiveClipsState,
+                enabled = clipboardHistoryEnabledState,
+                position = SegmentPosition.BOTTOM,
+                onCheckedChange = {
+                    saveSensitiveClipsState = it
+                    PlusSettings.setSaveSensitiveClips(ctx, it)
+                },
+            )
+        }
+    }
 }
