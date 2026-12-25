@@ -25,23 +25,34 @@ jobs:
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1
 
       - name: Check Kotlin formatting
-        id: lint
-        run: ./gradlew lintKotlin --console=plain
-
-      - name: Annotate Kotlin lint violations
-        if: failure() && steps.lint.outcome == 'failure'
         run: |
-          find app/build/reports/ktlint -name '*.txt' -type f 2>/dev/null | while read -r f; do
-            while IFS= read -r line; do
-              [ -n "$line" ] && echo "::error::$line"
-            done < "$f"
-          done
+          set -o pipefail
+          if ! ./gradlew lintKotlin --console=plain 2>&1 | tee /tmp/lint.log; then
+            grep -E 'Lint error|\.kt:[0-9]+|FAILURE:|> ' /tmp/lint.log | head -n 40 | paste -sd ' | ' - | fold -s -w 500 | while IFS= read -r chunk; do
+              echo "::error::$chunk"
+            done
+            exit 1
+          fi
 
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest
+        run: |
+          set -o pipefail
+          if ! ./gradlew testDebugUnitTest --console=plain 2>&1 | tee /tmp/test.log; then
+            grep -E '^e: |FAILED|AssertionError|FAILURE:' /tmp/test.log | head -n 30 | paste -sd ' | ' - | fold -s -w 500 | while IFS= read -r chunk; do
+              echo "::error::$chunk"
+            done
+            exit 1
+          fi
 
       - name: Assemble debug APK
-        run: ./gradlew assembleDebug
+        run: |
+          set -o pipefail
+          if ! ./gradlew assembleDebug --console=plain 2>&1 | tee /tmp/build.log; then
+            grep -E '^e: |FAILURE:|> ' /tmp/build.log | head -n 30 | paste -sd ' | ' - | fold -s -w 500 | while IFS= read -r chunk; do
+              echo "::error::$chunk"
+            done
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
