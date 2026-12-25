@@ -204,7 +204,6 @@ fun LookAndFeelScreen(
             )
         },
     ) {
-
         SettingsM3eSection(
             title = stringResource(R.string.settings_section_appearance),
         ) {
