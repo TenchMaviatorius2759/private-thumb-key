@@ -1,5 +1,6 @@
 package com.dessalines.thumbkey.ui.components.keyboard
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -67,7 +68,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,9 +76,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -102,6 +103,7 @@ import com.dessalines.thumbkey.db.classifyClipboardItem
 import com.dessalines.thumbkey.db.clipboardMetadataLine
 import com.dessalines.thumbkey.db.isFullSpanClipboardCard
 import com.dessalines.thumbkey.db.matchesClipboardFilter
+import com.dessalines.thumbkey.ui.theme.composeRipple
 import com.dessalines.thumbkey.utils.KeyboardFieldConnection
 
 private const val CHIP_PRESSED_SCALE = 0.90f
@@ -185,11 +187,12 @@ fun ClipboardHistoryScreen(
             preview != null -> ClipboardMetrics.panelMinHeight
             else -> ClipboardMetrics.searchMinHeight
         }
-    val blurRadius by animateDpAsState(
-        targetValue = if (preview != null) ClipboardMetrics.blur else 0.dp,
-        animationSpec = ClipboardMotion.effectsDp(),
-        label = "clipboardBlur",
-    )
+    val blurRadiusState =
+        animateDpAsState(
+            targetValue = if (preview != null) ClipboardMetrics.blur else 0.dp,
+            animationSpec = ClipboardMotion.effectsDp(),
+            label = "clipboardBlur",
+        )
 
     val counts =
         remember(searched, classifications) {
@@ -222,13 +225,17 @@ fun ClipboardHistoryScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .then(
-                        if (blurRadius > 0.dp) {
-                            Modifier.blur(blurRadius)
-                        } else {
-                            Modifier
-                        },
-                    ).then(
+                    .graphicsLayer {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            val radiusPx = blurRadiusState.value.toPx()
+                            renderEffect =
+                                if (radiusPx > 0.5f) {
+                                    BlurEffect(radiusPx, radiusPx, TileMode.Clamp)
+                                } else {
+                                    null
+                                }
+                        }
+                    }.then(
                         if (preview != null) {
                             Modifier.clearAndSetSemantics {}
                         } else {
@@ -869,7 +876,7 @@ private fun ClipboardFilterBar(
                             },
                         ).combinedClickable(
                             interactionSource = interaction,
-                            indication = ripple(color = ink),
+                            indication = composeRipple(color = ink),
                             onClickLabel = stringResource(labelRes),
                             role = Role.Tab,
                             hapticFeedbackEnabled = vibrateOnTap,
@@ -981,7 +988,7 @@ private fun ClipboardGridCard(
                     },
                 ).combinedClickable(
                     interactionSource = interaction,
-                    indication = ripple(color = ink),
+                    indication = composeRipple(color = ink),
                     onClickLabel = stringResource(R.string.clipboard_paste),
                     onLongClickLabel = stringResource(R.string.clipboard_preview),
                     hapticFeedbackEnabled = vibrateOnTap,
@@ -1170,7 +1177,7 @@ private fun OtpQuickPill(
                 .background(container)
                 .combinedClickable(
                     interactionSource = interaction,
-                    indication = ripple(color = ink),
+                    indication = composeRipple(color = ink),
                     onClickLabel = stringResource(R.string.clipboard_paste),
                     role = Role.Button,
                     hapticFeedbackEnabled = vibrateOnTap,
@@ -1247,7 +1254,7 @@ private fun MicroIconButton(
                 .background(background)
                 .combinedClickable(
                     interactionSource = interaction,
-                    indication = ripple(color = tint),
+                    indication = composeRipple(color = tint),
                     onClickLabel = label,
                     role = Role.Button,
                     hapticFeedbackEnabled = vibrateOnTap,
@@ -1328,7 +1335,7 @@ private fun ConnectedIconButton(
                 .background(if (enabled) container else container.copy(alpha = 0.36f))
                 .combinedClickable(
                     interactionSource = interaction,
-                    indication = ripple(color = ink),
+                    indication = composeRipple(color = ink),
                     enabled = enabled,
                     onClickLabel = label,
                     role = Role.Button,
@@ -1557,7 +1564,7 @@ private fun SheetActionIconButton(
                 .background(if (enabled) container else container.copy(alpha = 0.36f))
                 .combinedClickable(
                     interactionSource = interaction,
-                    indication = ripple(color = ink),
+                    indication = composeRipple(color = ink),
                     enabled = enabled,
                     onClickLabel = label,
                     role = Role.Button,
@@ -1639,7 +1646,7 @@ private fun ClipboardRoundIconButton(
                 .background(container)
                 .combinedClickable(
                     interactionSource = interaction,
-                    indication = ripple(color = ink),
+                    indication = composeRipple(color = ink),
                     onClickLabel = label,
                     role = Role.Button,
                     hapticFeedbackEnabled = vibrateOnTap,

@@ -119,6 +119,7 @@ class IMEService :
     // Sketch mode's drawing, kept while the keyboard is closed and opened again
     val sketchState = SketchState(searchState)
     private var clipboardManager: ThumbKeyClipboardManager? = null
+    private var currentKeyboardView: ComposeKeyboardView? = null
     private var isFloatingMode: Boolean = false
     private var floatingPanelBounds: Rect? = null
     private var imeNavBarBottomPx: Int = 0
@@ -280,6 +281,11 @@ class IMEService :
             floatingPanelBounds = null
         }
         val view = this.setupView()
+        currentKeyboardView?.let { previous ->
+            previous.clearPendingDrawables()
+            previous.disposeComposition()
+        }
+        currentKeyboardView = view
         this.setInputView(view)
         window?.window?.let { applyFloatingWindowLayout(it) }
     }
@@ -376,6 +382,11 @@ class IMEService :
     }
 
     override fun onDestroy() {
+        currentKeyboardView?.let { active ->
+            active.clearPendingDrawables()
+            active.disposeComposition()
+        }
+        currentKeyboardView = null
         clipboardManager?.close()
         clipboardManager = null
         super.onDestroy()
@@ -493,6 +504,7 @@ class IMEService :
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        currentKeyboardView?.clearPendingDrawables()
         // Must run before super, which commits any composing text as it stands.
         // Running after it would let the processor write its pending text a second time.
         currentKeyboardDefinition?.settings?.textProcessor?.handleFinishInput(this)

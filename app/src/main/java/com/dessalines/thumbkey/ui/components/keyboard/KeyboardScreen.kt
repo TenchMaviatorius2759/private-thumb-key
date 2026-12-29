@@ -42,6 +42,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.emoji2.emojipicker.EmojiPickerView
 import com.dessalines.thumbkey.IMEService
 import com.dessalines.thumbkey.R
+import com.dessalines.thumbkey.clearViewTreeDrawables
 import com.dessalines.thumbkey.db.AppSettings
 import com.dessalines.thumbkey.db.ClipboardItem
 import com.dessalines.thumbkey.db.ClipboardRepository
@@ -596,6 +597,7 @@ fun KeyboardScreen(
                                             }
                                             emojiPicker
                                         },
+                                        onRelease = { clearViewTreeDrawables(it) },
                                         modifier =
                                             Modifier
                                                 .fillMaxWidth()
@@ -825,6 +827,7 @@ fun KeyboardScreen(
                                             }
                                             emojiPicker
                                         },
+                                        onRelease = { clearViewTreeDrawables(it) },
                                         modifier =
                                             Modifier
                                                 .fillMaxWidth()

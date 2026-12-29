@@ -57,7 +57,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -91,6 +90,7 @@ import com.dessalines.thumbkey.ui.components.keyboard.errorChip
 import com.dessalines.thumbkey.ui.components.keyboard.mixWith
 import com.dessalines.thumbkey.ui.components.keyboard.panel
 import com.dessalines.thumbkey.ui.components.keyboard.readableOn
+import com.dessalines.thumbkey.ui.theme.composeRipple
 import kotlin.math.abs
 
 enum class SegmentPosition {
@@ -280,7 +280,7 @@ private fun SettingsTestKeyboardFab(onClick: () -> Unit) {
                 .border(1.dp, ink.copy(alpha = 0.24f), shape)
                 .clickable(
                     interactionSource = interaction,
-                    indication = ripple(color = ink),
+                    indication = composeRipple(color = ink),
                     role = Role.Button,
                     onClick = onClick,
                 ),
@@ -414,7 +414,7 @@ private fun SettingsBackButton(
                     },
                 ).clickable(
                     interactionSource = interaction,
-                    indication = ripple(color = ink),
+                    indication = composeRipple(color = ink),
                     role = Role.Button,
                     onClick = onClick,
                 ),
@@ -465,7 +465,7 @@ fun SettingsHeroHeader(
                     if (onClick != null) {
                         Modifier.clickable(
                             interactionSource = interaction,
-                            indication = ripple(color = titleInk),
+                            indication = composeRipple(color = titleInk),
                             role = Role.Button,
                             onClick = onClick,
                         )
@@ -636,7 +636,7 @@ fun M3eSegmentCard(
                     if (onClick != null) {
                         Modifier.clickable(
                             interactionSource = interaction,
-                            indication = ripple(color = ink),
+                            indication = composeRipple(color = ink),
                             enabled = enabled,
                             role = Role.Button,
                             onClick = onClick,
@@ -1179,7 +1179,7 @@ fun M3eCtaButton(
                 .background(bg)
                 .clickable(
                     interactionSource = interaction,
-                    indication = ripple(color = fg),
+                    indication = composeRipple(color = fg),
                     enabled = enabled,
                     role = Role.Button,
                     onClick = onClick,

@@ -3,6 +3,8 @@ package com.dessalines.thumbkey
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.Toast
 import androidx.compose.runtime.Composable
@@ -32,6 +34,15 @@ class ComposeKeyboardView(
     private val settingsRepo: AppSettingsRepository,
     private val clipboardRepo: ClipboardRepository,
 ) : AbstractComposeView(context) {
+    fun clearPendingDrawables() {
+        clearViewTreeDrawables(this)
+    }
+
+    override fun onDetachedFromWindow() {
+        clearPendingDrawables()
+        super.onDetachedFromWindow()
+    }
+
     override fun dispatchApplyWindowInsets(insets: WindowInsets): WindowInsets {
         val compat = WindowInsetsCompat.toWindowInsetsCompat(insets, this)
         val navBottom = compat.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
@@ -135,6 +146,16 @@ class ComposeKeyboardView(
                     },
                 )
             }
+        }
+    }
+}
+
+internal fun clearViewTreeDrawables(view: View) {
+    view.clearAnimation()
+    view.jumpDrawablesToCurrentState()
+    if (view is ViewGroup) {
+        for (index in 0 until view.childCount) {
+            clearViewTreeDrawables(view.getChildAt(index))
         }
     }
 }

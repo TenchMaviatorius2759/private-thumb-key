@@ -1,16 +1,21 @@
 package com.dessalines.thumbkey.ui.theme
 
 import android.os.Build
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import com.dessalines.thumbkey.db.AppSettings
 import com.dessalines.thumbkey.utils.ThemeColor
 import com.dessalines.thumbkey.utils.ThemeMode
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThumbkeyTheme(
     settings: AppSettings?,
@@ -65,6 +70,11 @@ fun ThumbkeyTheme(
         colorScheme = colors,
         typography = Typography,
         shapes = Shapes,
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(
+            LocalRippleConfiguration provides null,
+            LocalIndication provides DefaultComposeRipple,
+            content = content,
+        )
+    }
 }
